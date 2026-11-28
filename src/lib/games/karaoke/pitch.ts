@@ -72,6 +72,12 @@ export class Mic {
 	 * start() it also opens the microphone without echo cancellation, which would fight it.)
 	 */
 	monitor = false;
+	/**
+	 * Singing or just talking. Singing turns the browser's noise suppression and automatic gain
+	 * off: they take held notes for noise and pump the volume, which is what made a singing
+	 * friend sound choppy. Talking keeps them on.
+	 */
+	mode: 'sing' | 'talk' = 'talk';
 	/** How much room echo on your voice, 0..1 (what you hear, and what a friend hears). */
 	echo = 0.25;
 	private monitorGain: GainNode | null = null;
@@ -88,7 +94,7 @@ export class Mic {
 		try {
 			// Echo cancellation helps when the song plays from speakers, but headphones are best. (Not
 			// while hearing yourself: it would try to cancel your own voice coming back out.)
-			this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: !this.monitor, noiseSuppression: true, autoGainControl: true } });
+			this.stream = await navigator.mediaDevices.getUserMedia({ audio: this.constraints() });
 		} catch {
 			return 'No microphone: allow it in your browser to be scored.';
 		}
@@ -119,10 +125,31 @@ export class Mic {
 		this.monitorGain = ctx.createGain();
 		this.monitorGain.gain.value = this.monitor ? 0.9 : 0;
 		bus.connect(this.monitorGain).connect(ctx.destination);
+		// What a friend hears: evened out (a gentle compressor, a little louder), since the
+		// browser's own levelling is off while singing.
+		const comp = ctx.createDynamicsCompressor();
+		comp.threshold.value = -26;
+		comp.knee.value = 12;
+		comp.ratio.value = 4;
+		comp.attack.value = 0.005;
+		comp.release.value = 0.2;
+		const lift = ctx.createGain();
+		lift.gain.value = 1.6;
 		this.out = ctx.createMediaStreamDestination();
-		bus.connect(this.out);
+		bus.connect(comp).connect(lift).connect(this.out);
 		void ctx.resume();
 		return null;
+	}
+
+	private constraints(): MediaTrackConstraints {
+		const sing = this.mode == 'sing';
+		return { echoCancellation: !this.monitor, noiseSuppression: !sing, autoGainControl: !sing, channelCount: 1 };
+	}
+	/** Singing or talking (the microphone already open adjusts). */
+	setMode(m: 'sing' | 'talk') {
+		if (this.mode == m) return;
+		this.mode = m;
+		void this.stream?.getAudioTracks()[0]?.applyConstraints(this.constraints()).catch(() => {});
 	}
 
 	stop() {
@@ -139,7 +166,7 @@ export class Mic {
 		this.monitor = on;
 		if (this.monitorGain && this.ctx) this.monitorGain.gain.setTargetAtTime(on ? 0.9 : 0, this.ctx.currentTime, 0.03);
 		// (Echo cancellation would try to cancel your own voice coming back out: off while hearing yourself.)
-		void this.stream?.getAudioTracks()[0]?.applyConstraints({ echoCancellation: !on }).catch(() => {});
+		void this.stream?.getAudioTracks()[0]?.applyConstraints(this.constraints()).catch(() => {});
 	}
 	/** The room echo on your voice, 0..1. */
 	setEcho(v: number) {

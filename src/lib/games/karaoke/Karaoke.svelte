@@ -350,6 +350,7 @@
 		if (r == 'sing' || (room && voiceOn)) {
 			mic.monitor = hearMe && r == 'sing';
 			mic.echo = echo / 100;
+			mic.setMode(r == 'sing' ? 'sing' : 'talk');
 			micErr = (await mic.start()) ?? '';
 			// (Already open from talking in the room: hearing yourself switches on now.)
 			mic.setMonitor(hearMe && r == 'sing');
@@ -361,6 +362,7 @@
 		// In a room with voice on, the microphone stays open after a song so you can keep talking.
 		if (room && voiceOn) {
 			mic.setMonitor(false);
+			mic.setMode('talk');
 			void voice?.send(mic.sendTrack);
 			return;
 		}
@@ -372,6 +374,7 @@
 		if (screen == 'sing' && rolePicked) return;
 		if (room && voiceOn) {
 			mic.monitor = false;
+			mic.setMode('talk');
 			micErr = (await mic.start()) ?? '';
 			void voice?.send(mic.sendTrack);
 		} else {
@@ -455,7 +458,33 @@
 	const keyFlash = Array(PANELS).fill(0);
 	let keyPops: { at: number; lane: number; text: string; color: string }[] = [];
 	let padDown = $state(Array(PANELS).fill(false) as boolean[]);
-	const padMap = (): PadMap => save.padMap ?? defaultPadMap();
+	/**
+	 * The pad's buttons are kept on this device only (its own storage, not the save that follows
+	 * your account): a pad belongs to the computer it's plugged into, and a save coming in from
+	 * your phone or another tab used to put them back to the defaults.
+	 */
+	const PAD_KEY = 'karaoke-pad';
+	function loadPad(): PadMap | null {
+		try {
+			const raw = localStorage.getItem(PAD_KEY);
+			if (raw) return JSON.parse(raw) as PadMap;
+		} catch {
+			/* storage blocked */
+		}
+		// (Set up before this: what was in the save.)
+		return save.padMap ?? null;
+	}
+	function storePad(map: PadMap | null) {
+		padStore = map;
+		try {
+			if (map) localStorage.setItem(PAD_KEY, JSON.stringify(map));
+			else localStorage.removeItem(PAD_KEY);
+		} catch {
+			/* storage blocked */
+		}
+	}
+	let padStore = $state<PadMap | null>(loadPad());
+	const padMap = (): PadMap => padStore ?? defaultPadMap();
 	/** The pad buttons on screen (for touch and mouse): the 3×3 pad, as lanes. */
 	const PAD_ORDER = ['ul', 'u', 'ur', 'l', 'c', 'r', 'dl', 'd', 'dr'].map((d) => LANE_DIRS.indexOf(d as (typeof LANE_DIRS)[number]));
 	// ── Dance pads that plug in as a gamepad: polled every frame ──
@@ -481,9 +510,17 @@
 	}
 	// ── The pad setup: step on each panel in turn, and that key / button is learned ──
 	let padSetup = $state<number | null>(null);
+	/** Just the one panel clicked (not all nine in turn). */
+	let padOnly = $state(false);
 	const SETUP_ORDER = PAD_ORDER;
 	function startPadSetup() {
+		padOnly = false;
 		padSetup = 0;
+	}
+	/** Change one panel: click it, then press its key / step on it. */
+	function setupOne(i: number) {
+		padOnly = true;
+		padSetup = i;
 	}
 	function learn(b: string) {
 		if (padSetup == null) return;
@@ -492,15 +529,23 @@
 		const cur = padMap();
 		for (let i = 0; i < PANELS; i++) map[i] = (cur[i] ?? []).filter((x) => x != b);
 		map[lane] = [b, ...map[lane].filter((x) => !x.startsWith(b.slice(0, 2)) || x.startsWith('k:'))].slice(0, 3);
-		save.padMap = map;
-		persist();
+		storePad(map);
 		keyFlash[lane] = performance.now();
-		padSetup = padSetup + 1 >= SETUP_ORDER.length ? null : padSetup + 1;
+		padSetup = padOnly || padSetup + 1 >= SETUP_ORDER.length ? null : padSetup + 1;
 	}
 	function resetPad() {
-		save.padMap = undefined;
-		persist();
+		storePad(null);
 		padSetup = null;
+	}
+	// (Moved out of the synced save, where it used to be.)
+	if (save.padMap) {
+		try {
+			if (!localStorage.getItem(PAD_KEY)) storePad(save.padMap);
+			save.padMap = undefined;
+			persist();
+		} catch {
+			/* storage blocked: the save's copy still works */
+		}
 	}
 	function pressLane(lane: number) {
 		keyFlash[lane] = performance.now();
@@ -1340,6 +1385,8 @@
 			}
 			// Both here (again): the host connects the voices.
 			if (isHost && friendHere() && !wereBoth) startLink();
+			// (The joiner: listening now, so ask for the offer, in case it went before we were.)
+			else if (!isHost && friendHere() && !wereBoth) askVoice();
 			else if (!friendHere() && wereBoth) endLink();
 		} else if (e.t == 'relay') onRelay(e.msg as Record<string, unknown>);
 		else if (e.t == 'left') {
@@ -1406,16 +1453,19 @@
 			splitNow();
 			scorer?.setChart(myChart());
 		} else if (k == 'rtc') {
-			// Connecting the voices: the host's offer starts the joiner's side.
-			if (!isHost && (m.sdp as { type?: string } | undefined)?.type == 'offer') {
+			// Connecting the voices: the host's offer (a new attempt) starts the joiner's side.
+			if (!isHost && (m.sdp as { type?: string } | undefined)?.type == 'offer' && m.id != voice?.id) {
 				voice?.close();
-				voice = new VoiceLink((x) => send(x), false, onLinkState);
+				voice = new VoiceLink((x) => send(x), false, onLinkState, String(m.id));
 				voice.setVolume(voiceVol / 100);
 				voice.hear(voiceOn);
 				if (voiceOn && mic.on) void voice.send(mic.sendTrack);
 				send({ k: 'voice', on: voiceOn });
 			}
 			voice?.handle(m);
+		} else if (k == 'rtchello') {
+			// The joiner is listening and not connected: offer again (unless one's just gone).
+			if (isHost && voiceState != 'connected' && (!voice || Date.now() - voice.started > 4000)) startLink();
 		} else if (k == 'voice') {
 			theirVoice = !!m.on;
 		} else if (k == 'live' && partner) {
@@ -1457,6 +1507,23 @@
 			}
 		}
 	}
+	// The voices: a connection that hasn't come up in a while is tried again (the host offers anew;
+	// the joiner asks for that).
+	let lastAsk = 0;
+	function askVoice() {
+		lastAsk = Date.now();
+		send({ k: 'rtchello' });
+	}
+	$effect(() => {
+		if (!room) return;
+		const iv = setInterval(() => {
+			if (!room || !friendHere() || voiceState == 'connected') return;
+			if (isHost) {
+				if (!voice || Date.now() - voice.started > 15000) startLink();
+			} else if (Date.now() - lastAsk > 10000 && (!voice || Date.now() - voice.started > 12000)) askVoice();
+		}, 3000);
+		return () => clearInterval(iv);
+	});
 	// The host's video clock, every couple of seconds.
 	$effect(() => {
 		if (!room || !isHost || screen != 'sing') return;
@@ -1690,22 +1757,22 @@
 							{/each}
 						</div>
 						<div class="padsetup" data-esc-owner={padSetup != null ? '' : undefined}>
-							<div class="padmini" aria-hidden="true">
+							<div class="padmini" role="group" aria-label="Your pad's panels: click one to change its key">
 								{#each PAD_ORDER as lane, i (i)}
-									<span class:asking={padSetup != null && SETUP_ORDER[padSetup] == lane} style="--c:{LANE_COLOR(lane)}">{ARROW_GLYPH[LANE_DIRS[lane]]}<small>{bindingLabel(padMap()[lane]?.[0] ?? '')}</small></span>
+									<button type="button" class:asking={padSetup != null && SETUP_ORDER[padSetup] == lane} style="--c:{LANE_COLOR(lane)}" title="Change this panel's key" aria-label="Change the {ARROW_GLYPH[LANE_DIRS[lane]]} panel (now {bindingLabel(padMap()[lane]?.[0] ?? '') || 'nothing'})" onclick={() => setupOne(i)}>{ARROW_GLYPH[LANE_DIRS[lane]]}<small>{bindingLabel(padMap()[lane]?.[0] ?? '')}</small></button>
 								{/each}
 							</div>
 							<div class="padhelp">
 								{#if padSetup != null}
-									<b>Step on {ARROW_GLYPH[LANE_DIRS[SETUP_ORDER[padSetup]]]} ({padSetup + 1} of 9)</b>
-									<small>Press the panel (or the key / button you want for it). Esc to stop.</small>
-									<button class="ghost small" onclick={() => (padSetup = null)}>Done</button>
+									<b>Step on {ARROW_GLYPH[LANE_DIRS[SETUP_ORDER[padSetup]]]}{padOnly ? '' : ` (${padSetup + 1} of 9)`}</b>
+									<small>Press the panel (or the key / button you want for it). {padOnly ? 'Esc to keep it as it is.' : 'Click a panel to skip to it; Esc to stop.'}</small>
+									<button class="ghost small" onclick={() => (padSetup = null)}>{padOnly ? 'Cancel' : 'Done'}</button>
 								{:else}
 									<b>Your dance pad</b>
-									<small>Pads work as a keyboard or as a gamepad. Set yours up by stepping on each panel once; until then the number pad, arrow keys and Q W E / A S D / Z X C work.</small>
+									<small>Pads work as a keyboard or as a gamepad. Click a panel to change just that one, or set them all up in turn; until then the number pad, arrow keys and Q W E / A S D / Z X C work. Kept on this device.</small>
 									<div class="row">
-										<button class="small" onclick={startPadSetup}>Set up my pad</button>
-										{#if save.padMap}<button class="ghost small" onclick={resetPad}>Reset</button>{/if}
+										<button class="small" onclick={startPadSetup}>Set up all 9</button>
+										{#if padStore}<button class="ghost small" onclick={resetPad}>Reset</button>{/if}
 									</div>
 								{/if}
 							</div>
@@ -3052,7 +3119,11 @@
 		grid-template-columns: repeat(3, 44px);
 		gap: 4px;
 	}
-	.padmini span {
+	.padmini button {
+		padding: 0;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
 		height: 44px;
 		border-radius: 8px;
 		border: 2px solid var(--c);
@@ -3064,7 +3135,7 @@
 		line-height: 1;
 		background: color-mix(in srgb, var(--c) 12%, transparent);
 	}
-	.padmini span small {
+	.padmini button small {
 		font-size: 0.55rem;
 		opacity: 0.75;
 		margin-top: 2px;
@@ -3073,7 +3144,11 @@
 		white-space: nowrap;
 		text-overflow: ellipsis;
 	}
-	.padmini span.asking {
+	.padmini button:hover,
+	.padmini button:focus-visible {
+		background: color-mix(in srgb, var(--c) 30%, transparent);
+	}
+	.padmini button.asking {
 		background: var(--c);
 		color: #111;
 		animation: asking 0.7s ease-in-out infinite alternate;

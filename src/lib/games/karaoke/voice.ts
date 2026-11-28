@@ -3,8 +3,9 @@
 // live: nothing is recorded, and nothing passes through or stays on the site's server. (Public
 // STUN servers only tell each browser its own internet address, to find a way through.)
 //
-// The host offers, the joiner answers. Each side's microphone (with its echo) can be switched in
-// and out at any time without connecting again.
+// The host offers, the joiner answers (each side's addresses go with its description, in one
+// message). If the joiner wasn't listening yet when the offer went, it asks for another.
+// Each side's microphone (with its echo) can be switched in and out without connecting again.
 
 const STUN: RTCIceServer[] = [{ urls: ['stun:stun.cloudflare.com:3478', 'stun:stun.l.google.com:19302'] }];
 /**
@@ -25,6 +26,16 @@ export function loadIce(): Promise<void> {
 }
 export type LinkState = 'connecting' | 'connected' | 'failed' | 'closed';
 
+/** Opus at a music-friendly bitrate, with forward error correction (patched into the SDP sent). */
+function richerOpus(sdp: string): string {
+	const pt = /a=rtpmap:(\d+) opus\/48000/i.exec(sdp)?.[1];
+	if (!pt) return sdp;
+	return sdp.replace(new RegExp(`a=fmtp:${pt} ([^\r\n]*)`), (_, params: string) => {
+		const keep = params.split(';').filter((p) => p && !/^(maxaveragebitrate|useinbandfec|stereo|sprop-stereo|usedtx)=/i.test(p.trim()));
+		return `a=fmtp:${pt} ${[...keep, 'maxaveragebitrate=96000', 'useinbandfec=1', 'usedtx=0', 'stereo=0'].join(';')}`;
+	});
+}
+
 export class VoiceLink {
 	private pc: RTCPeerConnection;
 	private audio = new Audio();
@@ -32,6 +43,10 @@ export class VoiceLink {
 	/** Hearing the other player (turning voice off stops this too). */
 	private hearing = true;
 	closed = false;
+	/** Which connection attempt this is (the host picks it; the joiner takes it from the offer). */
+	readonly id: string;
+	/** When it was started (ms), to give up on one that never connects. */
+	readonly started = Date.now();
 
 	constructor(
 		/** Sends a message to the other player through the room. */
@@ -39,11 +54,12 @@ export class VoiceLink {
 		/** The host (it makes the offer). */
 		private offerer: boolean,
 		/** Told when the connection comes up, drops or fails. */
-		private onState: (s: LinkState) => void = () => {}
+		private onState: (s: LinkState) => void = () => {},
+		id?: string
 	) {
+		this.id = id ?? Math.random().toString(36).slice(2, 10);
 		this.audio.autoplay = true;
 		this.pc = new RTCPeerConnection({ iceServers: ICE });
-		this.pc.onicecandidate = (e) => e.candidate && this.signal({ k: 'rtc', ice: e.candidate.toJSON() });
 		this.pc.onconnectionstatechange = () => {
 			if (this.closed) return;
 			const c = this.pc.connectionState;
@@ -60,36 +76,75 @@ export class VoiceLink {
 			void this.offer();
 		}
 	}
-	private async offer() {
-		const o = await this.pc.createOffer();
-		await this.pc.setLocalDescription(o);
-		this.signal({ k: 'rtc', sdp: this.pc.localDescription?.toJSON() });
+	/**
+	 * Sends this side's description once its addresses are all gathered (or after a few seconds),
+	 * in one message: the room's messages can arrive out of order, so addresses sent one by one
+	 * could come before the offer they belong to and be lost.
+	 */
+	private async sendDescription() {
+		if (this.pc.iceGatheringState != 'complete')
+			await new Promise<void>((done) => {
+				const t = setTimeout(done, 3000);
+				this.pc.addEventListener('icegatheringstatechange', () => {
+					if (this.pc.iceGatheringState == 'complete') {
+						clearTimeout(t);
+						done();
+					}
+				});
+			});
+		if (this.closed) return;
+		const d = this.pc.localDescription;
+		if (d) this.signal({ k: 'rtc', id: this.id, sdp: { type: d.type, sdp: richerOpus(d.sdp) } });
 	}
-	/** Messages are handled one at a time, in order (an address can't come before the offer). */
+	private async offer() {
+		try {
+			await this.pc.setLocalDescription(await this.pc.createOffer());
+			await this.sendDescription();
+		} catch (err) {
+			console.warn('[karaoke voice]', err);
+		}
+	}
+	/** Messages are handled one at a time, in order. */
 	private chain: Promise<void> = Promise.resolve();
-	/** A message from the other player's link. */
+	/** A message from the other player's link (only this attempt's). */
 	handle(m: Record<string, unknown>) {
+		if (m.id != this.id) return;
 		this.chain = this.chain.then(() => this.take(m));
 	}
 	private async take(m: Record<string, unknown>) {
-		if (this.closed) return;
+		if (this.closed || !m.sdp) return;
 		try {
-			if (m.sdp) {
-				const d = m.sdp as RTCSessionDescriptionInit;
-				await this.pc.setRemoteDescription(d);
-				if (d.type == 'offer') {
-					// The joiner: send back as well as receive, with the microphone if it's on already.
-					const tr = this.pc.getTransceivers()[0];
-					if (tr) {
-						tr.direction = 'sendrecv';
-						if (this.track) await tr.sender.replaceTrack(this.track);
-					}
-					await this.pc.setLocalDescription(await this.pc.createAnswer());
-					this.signal({ k: 'rtc', sdp: this.pc.localDescription?.toJSON() });
+			const d = m.sdp as RTCSessionDescriptionInit;
+			if (d.type == 'answer' && this.pc.signalingState != 'have-local-offer') return;
+			await this.pc.setRemoteDescription(d);
+			if (d.type == 'offer') {
+				// The joiner: send back as well as receive, with the microphone if it's on already.
+				const tr = this.pc.getTransceivers()[0];
+				if (tr) {
+					tr.direction = 'sendrecv';
+					if (this.track) await tr.sender.replaceTrack(this.track);
 				}
-			} else if (m.ice) await this.pc.addIceCandidate(m.ice as RTCIceCandidateInit);
+				await this.pc.setLocalDescription(await this.pc.createAnswer());
+				await this.sendDescription();
+			}
+			await this.richer();
 		} catch (err) {
 			console.warn('[karaoke voice]', err);
+		}
+	}
+	/** Lets the voice use more of the connection (clearer singing), and puts it first. */
+	private async richer() {
+		const sender = this.pc.getTransceivers()[0]?.sender;
+		if (!sender) return;
+		try {
+			const p = sender.getParameters();
+			if (!p.encodings?.length) return;
+			p.encodings[0].maxBitrate = 96000;
+			p.encodings[0].priority = 'high';
+			p.encodings[0].networkPriority = 'high';
+			await sender.setParameters(p);
+		} catch {
+			/* not supported here: the default is fine */
 		}
 	}
 	/** Your voice to send (or null: silent). */

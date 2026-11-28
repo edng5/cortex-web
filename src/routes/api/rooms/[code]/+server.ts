@@ -59,7 +59,7 @@ export const POST: RequestHandler = async ({ locals, params, request }) => {
 	if (!locals.user) error(401, 'Log in to play online.');
 	if (!validCode(params.code)) error(404, 'No room with that code. Check it and try again.');
 	const text = await request.text();
-	if (text.length > 4096) error(413, 'Message too large.');
+	if (text.length > 12000) error(413, 'Message too large.');
 	let msg: Record<string, unknown>;
 	try {
 		msg = JSON.parse(text);
