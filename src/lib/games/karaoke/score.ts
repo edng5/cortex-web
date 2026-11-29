@@ -40,6 +40,8 @@ export interface Verdict {
 	midi: number | null;
 	/** The keys: the note's lane (for where its verdict shows). */
 	lane?: number;
+	/** Dance: the end of a held step (how long it was held), not a press. */
+	hold?: boolean;
 }
 
 export const RANKS: [number, string][] = [
@@ -216,5 +218,49 @@ export class Scorer {
 	/** The final score (the song's over). */
 	final() {
 		return this.live.score;
+	}
+}
+
+// ── Points and combos (singing, the keys and dancing alike) ──
+export type Tier = 'perfect' | 'great' | 'good' | 'miss';
+/** How a verdict rates: the keys and dance by timing, singing by how much of the note was on pitch. */
+export const tierOf = (v: Verdict): Tier =>
+	v.lane != null ? (v.frac >= 1 ? 'perfect' : v.frac >= 0.7 ? 'great' : v.frac > 0 ? 'good' : 'miss') : v.frac >= 0.85 ? 'perfect' : v.frac >= 0.6 ? 'great' : v.frac >= 0.35 ? 'good' : 'miss';
+export const TIER_POINTS: Record<Tier, number> = { perfect: 300, great: 200, good: 100, miss: 0 };
+export const MAX_MULT = 4;
+/**
+ * The song's points. Every Perfect or Great keeps the combo going; a Good or a Miss breaks it.
+ * The multiplier goes up a step for every `per` in a row (×2, ×3, up to ×4), and every hit's
+ * points are multiplied by it. Golden notes count double.
+ */
+export class Points {
+	total = 0;
+	streak = 0;
+	bestStreak = 0;
+	tally: Record<Tier, number> = { perfect: 0, great: 0, good: 0, miss: 0 };
+	constructor(
+		/** Hits in a row for each step of the multiplier (lyric lines are fewer: fewer needed). */
+		readonly per = 10,
+		/** Points scale (a lyric line is worth more than a single note). */
+		private weight = 1
+	) {}
+	get mult() {
+		return Math.min(MAX_MULT, 1 + Math.floor(this.streak / this.per));
+	}
+	/** Counts a verdict: its tier, the points it earned, and whether the multiplier just went up or the combo broke. */
+	add(v: Verdict): { tier: Tier; gain: number; up: boolean; broke: number } {
+		const tier = tierOf(v);
+		this.tally[tier]++;
+		const before = this.mult;
+		let broke = 0;
+		if (tier == 'perfect' || tier == 'great') this.streak++;
+		else {
+			broke = this.streak;
+			this.streak = 0;
+		}
+		this.bestStreak = Math.max(this.bestStreak, this.streak);
+		const gain = Math.round(TIER_POINTS[tier] * this.weight * (v.golden ? 2 : 1) * this.mult);
+		this.total += gain;
+		return { tier, gain, up: this.mult > before, broke };
 	}
 }

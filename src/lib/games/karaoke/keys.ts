@@ -26,6 +26,12 @@ export interface KeyNote {
 	/** Judged: how it went (0..1; 0 is a miss), and when (performance.now(), for the effects). */
 	frac?: number;
 	at?: number;
+	/** A held step (dance): how long to stay on it (s). */
+	len?: number;
+	/** How much of the hold has been stood on so far (s), whether it's being stood on now, and whether it's been scored. */
+	held?: number;
+	holding?: boolean;
+	holdDone?: boolean;
 }
 
 /** A small, steady hash of a word (the same lanes every time the song's played). */
@@ -118,6 +124,40 @@ export class KeysScorer {
 		this.update(t);
 		return this.live;
 	}
+	private holdT = -1;
+	/**
+	 * Dancing, every frame: the held steps. Each is scored twice: the press (by its timing, like
+	 * any step: already standing on the panel as it arrives counts, a late one is a miss), then
+	 * the hold itself as it ends, by how much of it was stood on. Coming in late only loses the
+	 * part before you got there; let go early (or come in late) by more than a moment and the
+	 * hold is only Good or a Miss, which breaks the combo.
+	 */
+	holds(held: boolean[], t: number) {
+		const dt = this.holdT < 0 ? 0 : Math.max(0, Math.min(0.1, t - this.holdT));
+		this.holdT = t;
+		for (const n of this.notes) {
+			if (n.t > t + PERFECT) break;
+			if (!n.len || n.holdDone) continue;
+			if (n.frac == null && held[n.lane] && n.t >= t - GOOD) {
+				this.judge(n, 1);
+				this.lastHit = t;
+			}
+			const end = n.t + n.len;
+			n.holding = held[n.lane] && t < end;
+			if (n.holding && t >= n.t) n.held = (n.held ?? 0) + dt;
+			if (t >= end) {
+				n.holdDone = true;
+				n.holding = false;
+				const missing = n.len - (n.held ?? 0);
+				const frac = missing <= 0.15 ? 1 : missing <= 0.3 ? 0.7 : (n.held ?? 0) / n.len >= 0.35 ? 0.45 : 0;
+				this.sum += frac;
+				this.judged += 1;
+				this.combo = frac >= 0.7 ? this.combo + 1 : 0;
+				if (frac > 0) this.lastHit = t;
+				this.verdicts.push({ frac, golden: false, midi: null, lane: n.lane, hold: true });
+			}
+		}
+	}
 	/** A tap on a lane at song time t: the nearest note in that lane close enough, if any. */
 	press(lane: number, t: number) {
 		let best: KeyNote | null = null;
@@ -147,7 +187,8 @@ export class KeysScorer {
 		this.verdicts.push({ frac, golden: n.golden, midi: null, lane: n.lane });
 	}
 	private update(t: number) {
-		const total = this.notes.reduce((s, n) => s + (n.golden ? 2 : 1), 0) || 1;
+		// (A held step counts twice: its press and its hold.)
+		const total = this.notes.reduce((s, n) => s + (n.golden ? 2 : 1) + (n.len ? 1 : 0), 0) || 1;
 		this.live = {
 			score: Math.round((this.sum / Math.max(total, this.judged)) * 100),
 			sofar: this.judged ? Math.round((this.sum / this.judged) * 100) : null,

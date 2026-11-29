@@ -8,10 +8,12 @@
 //    back down; a big leap in pitch is a big step (to a corner).
 //  - Structure: each line of lyrics gets its own move (a box step, a sway, a V, a spin…) chosen
 //    from its words, so when a line comes back (the chorus) its dance comes back too. Choruses get
-//    bigger moves and jumps; verses calmer ones. Long held notes are held steps (freezes); each
-//    line ends back in the middle.
-//  - Feet: left-side panels for the left foot, right-side for the right, alternating, with no
-//    crossovers or awkward double-steps on easier levels.
+//    bigger moves and jumps; verses calmer ones. Long held notes are held steps (freezes).
+//  - Feet: both feet are followed across the pad. Steps alternate left, right, left (a held foot
+//    stays put while the other dances); each goes where that foot can reach without crossing
+//    over, a neighbouring panel when the steps come fast and further when they're slow, leaning
+//    towards the line's move and up or down the pad with the tune. No same-panel double steps
+//    when quick, no splits (except on hard), and jumps land both feet on a matching pair.
 import type { Chart, Line } from './chart';
 import type { KeyNote } from './keys';
 
@@ -23,11 +25,6 @@ export const LANE_DIRS: Dir[] = ['ul', 'l', 'dl', 'u', 'c', 'd', 'ur', 'r', 'dr'
 export const STREAMS = 3;
 /** Where each is on the pad (column, row; row 0 is the top). */
 const GRID: Record<Dir, [number, number]> = { ul: [0, 0], u: [1, 0], ur: [2, 0], l: [0, 1], c: [1, 1], r: [2, 1], dl: [0, 2], d: [1, 2], dr: [2, 2] };
-const AT: Dir[][] = [
-	['ul', 'u', 'ur'],
-	['l', 'c', 'r'],
-	['dl', 'd', 'dr']
-];
 const laneOf = (d: Dir) => LANE_DIRS.indexOf(d);
 /** Each stream its own colour: pink on the left, gold in the middle, cyan on the right. */
 export const PANEL_COLORS: Record<Dir, string> = { ul: '#f472b6', l: '#f472b6', dl: '#f472b6', u: '#facc15', c: '#facc15', d: '#facc15', ur: '#22d3ee', r: '#22d3ee', dr: '#22d3ee' };
@@ -111,15 +108,9 @@ const BIG: Record<string, Dir[]> = {
 	kick: ['u', 'c', 'u', 'l', 'u', 'r'],
 	wave: ['l', 'ul', 'u', 'ur', 'r', 'dr', 'd', 'dl']
 };
-/** The left foot takes the left column, the right foot the right one; the middle column is either. */
-const footOf = (d: Dir) => (GRID[d][0] == 0 ? 'L' : GRID[d][0] == 2 ? 'R' : null);
-const mirror = (d: Dir): Dir => AT[GRID[d][1]][2 - GRID[d][0]];
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9À-￿]+/g, ' ').trim();
 
-export interface DanceNote extends KeyNote {
-	/** A held step: how long to stay on it (s). */
-	len?: number;
-}
+export type DanceNote = KeyNote;
 /** Easy, medium ("normal" is medium) or hard. */
 export type Level = 'easy' | 'medium' | 'normal' | 'hard';
 
@@ -169,18 +160,103 @@ export function danceNotes(chart: Chart, level: Level = 'normal'): DanceNote[] {
 	const isChorus = (li: number) => (count.get(norm(lines[li]?.text ?? '')) ?? 0) >= 2;
 
 	const out: DanceNote[] = [];
+	// ── The feet ──
+	// Where each foot is, which moves next, and whether one is held down. Every step is placed
+	// for a real foot: the one whose turn it is, on a panel it can reach without crossing over,
+	// not too far from where it stands (less far the faster the steps come), towards the line's
+	// move and the way the tune is going.
+	const pos = { L: 'l' as Dir, R: 'r' as Dir };
+	let next: 'L' | 'R' = 'L';
+	let holdFoot: 'L' | 'R' | null = null;
+	let holdUntil = -9;
 	let lastT = -9;
-	let last: Dir = 'c';
-	let lastFoot: 'L' | 'R' | null = null;
-	const step = (t: number, d: Dir, golden = false, len?: number) => {
-		// No crossovers: a left-column panel for the right foot (or the reverse) swaps sides.
-		const f = footOf(d);
-		if (f && lastFoot == f && !hard && d != last) d = mirror(d);
-		out.push({ t, lane: laneOf(d), golden, len });
-		lastFoot = footOf(d) ?? (lastFoot == 'L' ? 'R' : 'L');
-		last = d;
-		lastT = t;
+	let lastPanel: Dir | null = null;
+	let before: Dir | null = null;
+	const dist = (a: Dir, b: Dir) => Math.hypot(GRID[a][0] - GRID[b][0], GRID[a][1] - GRID[b][1]);
+	const corner = (d: Dir) => GRID[d][0] != 1 && GRID[d][1] != 1;
+	/** The panels a level allows (corners: hard anywhere, medium in the chorus, easy never). */
+	const allowed = (d: Dir, chorus: boolean) => !corner(d) || hard || (!easy && chorus);
+	/**
+	 * Places one step. `want`: the panel the line's move would like; `row`: the row the tune
+	 * points to (0 up, 2 down, null: no say); `seed`: settles ties the same way every time.
+	 */
+	/** Whether a foot can take panel d (the other foot not on it, no crossing over). */
+	const fits = (foot: 'L' | 'R', d: Dir) => {
+		const stay = pos[foot == 'L' ? 'R' : 'L'];
+		if (d == stay) return false;
+		const c = GRID[d][0];
+		const oc = GRID[stay][0];
+		return foot == 'L' ? c < oc || (c == oc && hard) : c > oc || (c == oc && hard);
 	};
+	/** `force`: the panel this step had when the line was danced before (kept if the feet allow it). */
+	const place = (t: number, want: Dir, row: number | null, chorus: boolean, seed: number, golden = false, len?: number, force?: Dir): Dir => {
+		const gap = t - lastT;
+		// Whose turn: always alternate (so you can tell which foot a step is for), unless one foot
+		// is held down: then the other.
+		const foot = holdFoot && t < holdUntil ? (holdFoot == 'L' ? 'R' : 'L') : next;
+		const other = foot == 'L' ? 'R' : 'L';
+		const from = pos[foot];
+		const stay = pos[other];
+		// How far a foot can comfortably go in the time: a neighbour when it's quick, across the pad when slow.
+		const reach = gap < 0.3 ? 1.05 : gap < 0.5 ? 1.5 : gap < 0.9 ? 2.05 : 3;
+		let best: Dir = from;
+		let bestCost = force && fits(foot, force) ? -1 : Infinity;
+		if (bestCost < 0) best = force!;
+		else for (const d of LANE_DIRS) {
+			if (d == stay || !allowed(d, chorus)) continue;
+			// No crossing over: the left foot stays left of the right (side by side in the middle
+			// column only on hard).
+			if (!fits(foot, d)) continue;
+			const move = dist(from, d);
+			let cost = dist(d, want) * 1.2;
+			if (move > reach) cost += (move - reach) * 6;
+			// The same panel again with the same foot (a "jack"): only when there's time.
+			if (move == 0) cost += gap < 0.45 ? 4 : 1.5;
+			if (row != null) cost += Math.abs(GRID[d][1] - row) * 0.8;
+			// Not in the splits.
+			if (dist(d, stay) > 2.1) cost += hard ? 0.6 : 2;
+			// Not back and forth on the same two panels forever.
+			if (d == before && lastPanel != null && lastPanel != d) cost += 0.5;
+			// Ties: the same choice every time this line comes round.
+			cost += ((hash(d + seed) % 100) / 100) * 0.15;
+			if (cost < bestCost) {
+				bestCost = cost;
+				best = d;
+			}
+		}
+		out.push({ t, lane: laneOf(best), golden, len });
+		pos[foot] = best;
+		next = other;
+		if (len) {
+			holdFoot = foot;
+			holdUntil = t + len;
+		}
+		before = lastPanel;
+		lastPanel = best;
+		lastT = t;
+		return best;
+	};
+	/** Both feet at once: a jump to a matching pair (out to the sides, or the corners on bigger levels). */
+	const jump = (t: number, golden: boolean, chorus: boolean, seed: number, force?: [Dir, Dir]): [Dir, Dir] => {
+		const pairs: [Dir, Dir][] = [['l', 'r']];
+		if (hard || chorus) pairs.push(['ul', 'ur'], ['dl', 'dr']);
+		if (hard) pairs.push(['ul', 'dr'], ['dl', 'ur']);
+		const ok = pairs.filter(([a, b]) => !(a == pos.L && b == pos.R));
+		const [a, b] = force ?? ok[seed % ok.length] ?? ['l', 'r'];
+		out.push({ t, lane: laneOf(a), golden }, { t, lane: laneOf(b), golden });
+		pos.L = a;
+		pos.R = b;
+		next = 'L';
+		holdFoot = null;
+		before = lastPanel = null;
+		lastT = t;
+		return [a, b];
+	};
+	/**
+	 * Each line's steps, by its words: when a line comes back (a chorus, a repeated hook) it's
+	 * danced exactly the same, starting on the same foot.
+	 */
+	const memo = new Map<string, { first: 'L' | 'R'; steps: Map<number, Dir | [Dir, Dir]> }>();
 	// Line by line.
 	const byLine = new Map<number, Ev[]>();
 	for (const e of evs) {
@@ -192,44 +268,45 @@ export function danceNotes(chart: Chart, level: Level = 'normal'): DanceNote[] {
 		const es = byLine.get(li)!.filter((e, i, a) => i == 0 || e.t - a[i - 1].t >= minGap * 0.6);
 		const chorus = isChorus(li);
 		const key = norm(lines[li]?.text ?? String(li));
+		const seed = hash(key);
 		const pool = chorus ? BIG : CALM;
 		const names = Object.keys(pool);
-		let move = [...pool[names[hash(key) % names.length]]];
+		let move = [...pool[names[seed % names.length]]];
 		// A falling line dances its move backwards (and down the pad).
 		const pitched = es.filter((e) => e.midi != null);
 		if (pitched.length >= 2 && pitched[pitched.length - 1].midi! < pitched[0].midi! - 1) move = move.reverse();
+		// The line's highest and lowest notes, to read where each note sits in it.
+		const lo = pitched.length ? Math.min(...pitched.map((e) => e.midi!)) : 0;
+		const hi = pitched.length ? Math.max(...pitched.map((e) => e.midi!)) : 0;
 		let m = 0;
-		// Each line starts fresh on its feet, so a line that comes back dances exactly the same.
-		lastFoot = null;
-		last = 'c';
+		const seen = memo.get(key);
+		const steps = new Map<number, Dir | [Dir, Dir]>();
+		if (seen && !(holdFoot && es[0] && es[0].t < holdUntil)) next = seen.first;
+		else if (!seen) memo.set(key, { first: next, steps });
 		es.forEach((e, i) => {
 			if (e.t - lastT < minGap) return;
-			let d = simple(move[m++ % move.length], chorus);
-			// A big leap in the tune: to the top row (up) or the bottom row (down).
+			const want = simple(move[m++ % move.length], chorus);
+			// The tune: a note high in the line leans up the pad, a low one down; a leap of a
+			// fourth or more goes all the way.
+			let row: number | null = null;
 			const prev = i > 0 ? es[i - 1].midi : null;
-			if (e.midi != null && prev != null && Math.abs(e.midi - prev) >= 5) {
-				const [c] = GRID[d];
-				d = simple(AT[e.midi > prev ? 0 : 2][c], chorus);
-			}
-			// The line's last step comes home to the middle (unless held).
+			if (e.midi != null && prev != null && Math.abs(e.midi - prev) >= 5) row = e.midi > prev ? 0 : 2;
+			else if (e.midi != null && hi - lo >= 3) row = e.midi >= hi - (hi - lo) / 3 ? 0 : e.midi <= lo + (hi - lo) / 3 ? 2 : 1;
 			const held = e.end - e.t >= holdMin;
-			if (i == es.length - 1 && !held && !chorus) d = 'c';
-			step(e.t, d, e.golden, held ? Math.min(2.4, e.end - e.t) : undefined);
-			// Jumps: both feet, on the chorus's first beat and on golden notes.
-			if (!easy && ((chorus && i == 0) || (hard && e.golden))) {
-				const other = mirror(d) == d ? (d == 'u' || d == 'd' ? 'c' : 'u') : mirror(d);
-				out.push({ t: e.t, lane: laneOf(other), golden: e.golden });
-			}
+			// Jumps: both feet, on the chorus's first beat and (hard) on golden notes.
+			const was = seen?.steps.get(i);
+			if (!easy && ((chorus && i == 0) || (hard && e.golden)) && !held) steps.set(i, jump(e.t, e.golden, chorus, seed + i, Array.isArray(was) ? was : undefined));
+			else steps.set(i, place(e.t, want, row, chorus, seed + i, e.golden, held ? Math.min(2.4, e.end - e.t) : undefined, typeof was == 'string' ? was : undefined));
 		});
-		// The break before the next line: keep dancing on the pulse (a side-to-side groove).
-		const next = order[k + 1];
+		// The break before the next line: keep dancing on the pulse (side to side).
+		const nl = order[k + 1];
 		const end = es[es.length - 1]?.end ?? lastT;
-		const nextT = next != null ? (byLine.get(next)![0]?.t ?? end) : end;
+		const nextT = nl != null ? (byLine.get(nl)![0]?.t ?? end) : end;
 		if (nextT - end > beat * 4) {
 			const every = easy ? beat * 4 : hard ? beat : beat * 2;
 			const groove: Dir[] = chorus && hard ? ['l', 'r', 'ul', 'ur'] : ['l', 'c', 'r', 'c'];
 			let g = 0;
-			for (let t = end + beat * 2; t < nextT - beat * 1.5; t += every) if (t - lastT >= minGap) step(t, groove[g++ % groove.length]);
+			for (let t = end + beat * 2; t < nextT - beat * 1.5; t += every) if (t - lastT >= minGap) place(t, groove[g++ % groove.length], 1, chorus, seed + g);
 		}
 	});
 	out.sort((a, b) => a.t - b.t || a.lane - b.lane);
@@ -390,7 +467,7 @@ export function drawDanceway(g: CanvasRenderingContext2D, w: number, h: number, 
 		const top = Math.max(hitY, yAt(n.t));
 		const bot = yAt(n.t + n.len);
 		if (bot <= top) continue;
-		g.fillStyle = n.frac === 0 ? 'rgba(71,85,105,0.5)' : LANE_COLOR(n.lane) + '99';
+		g.fillStyle = n.holding ? LANE_COLOR(n.lane) : n.frac === 0 || (n.frac != null && t > n.t + 0.25) ? 'rgba(71,85,105,0.5)' : LANE_COLOR(n.lane) + '99';
 		g.beginPath();
 		g.roundRect(x - r * 0.3, top, r * 0.6, bot - top, r * 0.3);
 		g.fill();

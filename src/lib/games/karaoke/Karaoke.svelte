@@ -14,7 +14,7 @@
 	import { session } from '$lib/session.svelte';
 	import { Mic, NOTE_NAMES, noteName, type Heard } from './pitch';
 	import { linesAt, parseLRC, parseUltraStar, type Chart, type Line } from './chart';
-	import { Scorer, gradeColor, gradeOf, pitchGap, type Live, type Verdict } from './score';
+	import { Points, Scorer, gradeColor, gradeOf, pitchGap, type Live, type Tier, type Verdict } from './score';
 	import { Video, videoIdFrom, type VideoState } from './yt';
 	import { Synth } from './synth';
 	import { splitParts, type Assign, type Parts, type Who } from './parts';
@@ -53,6 +53,8 @@
 		role: 'sing' | 'keys' | 'dance';
 		/** Dance mode: which key / pad button is which panel (learned in the pad setup). */
 		padMap?: PadMap;
+		/** The most points per song (and role), like `best`. */
+		bestPts?: Record<string, number>;
 		/** Dance mode's difficulty. */
 		danceLevel?: 'easy' | 'medium' | 'hard';
 	}
@@ -578,7 +580,7 @@
 	let trail: { t: number; midi: number; hit: boolean }[] = [];
 	let theirTrail: { t: number; midi: number }[] = [];
 	type Mood = 'great' | 'ok' | 'bad';
-	let result = $state<{ score: number; bk: string; keys: boolean; dance?: boolean; best: boolean; song: Item; theirs?: number; lost?: boolean; scored?: boolean; skipped?: boolean; mood: Mood } | null>(null);
+	let result = $state<{ score: number; bk: string; keys: boolean; dance?: boolean; tally?: Record<Tier, number>; points?: number; bestStreak?: number; newHigh?: boolean; theirPts?: number; best: boolean; song: Item; theirs?: number; lost?: boolean; scored?: boolean; skipped?: boolean; mood: Mood } | null>(null);
 	// Confetti and tomatoes for the results (random, made once per result).
 	const confetti = Array.from({ length: 90 }, (_, i) => ({ x: Math.random() * 100, d: Math.random() * 1.2, t: 2.2 + Math.random() * 1.8, c: ['#f472b6', '#facc15', '#4ade80', '#38bdf8', '#a78bfa', '#fb923c', '#fff'][i % 7], r: Math.random() * 360, w: 6 + Math.random() * 6 }));
 	const tomatoes = Array.from({ length: 9 }, (_, i) => ({ from: i % 2 ? 110 : -10, x: 38 + Math.random() * 24, y: 34 + Math.random() * 32, d: 0.4 + i * 0.26, r: (Math.random() - 0.5) * 720 }));
@@ -812,14 +814,20 @@
 		if (save.queue[0] && keyOf(save.queue[0]) == k) save.queue = save.queue.slice(1);
 		persist();
 		shareQueue();
-		if (room) send({ k: 'done', score });
+		if (room) send({ k: 'done', score, pts: points.total });
 		// The host ended or skipped it: end it for the other singer too.
 		if (room && isHost) send({ k: 'end', skipped });
 		// No lyrics (and no chart): nothing to score against, so no grade: just the confetti.
 		const words = chart.lines.length > 0 || chart.notes.length > 0;
 		const scored = save.scoring && words;
 		const mood: Mood = !words ? 'great' : !save.scoring ? 'ok' : score >= 76 ? 'great' : score < 56 ? 'bad' : 'ok';
-		result = { score, bk, keys: myRole != 'sing', dance: myRole == 'dance', best: best && words, song, theirs: partner?.done ?? undefined, lost: lostCrowd, scored, skipped, mood };
+		const tally = words ? { ...points.tally } : undefined;
+		const newHigh = !skipped && save.scoring && words && points.total > (save.bestPts?.[bk] ?? 0);
+		if (newHigh) {
+			save.bestPts = { ...save.bestPts, [bk]: points.total };
+			persist();
+		}
+		result = { score, bk, keys: myRole != 'sing', dance: myRole == 'dance', tally, points: points.total, bestStreak: points.bestStreak, newHigh, theirPts: partner?.donePts ?? undefined, best: best && words, song, theirs: partner?.done ?? undefined, lost: lostCrowd, scored, skipped, mood };
 		// The crowd's verdict: cheers and applause, polite applause, or boos (and tomatoes).
 		if (mood == 'great') {
 			gameAudio.play('karaoke', 'cheer');
@@ -883,7 +891,17 @@
 		const notes = chart.notes.filter((n) => lines.some((l) => n.start >= l.start - 0.05 && n.start < l.end + 0.05));
 		return { lines, notes };
 	}
+	// The points: a combo of Perfects and Greats raises the multiplier; a Good or a Miss breaks it.
+	let points = new Points();
+	let pts = $state({ total: 0, streak: 0, mult: 1, per: 10 });
+	/** When the multiplier last went up (for its flash). */
+	let multAt = $state(0);
 	function makeScorer() {
+		// (Lyrics only, singing: a verdict per line, fewer and longer, so each is worth more and
+		// fewer in a row raise the multiplier.)
+		const lyricsOnly = myRole == 'sing' && !myChart().notes.length;
+		points = lyricsOnly ? new Points(4, 4) : new Points();
+		pts = { total: 0, streak: 0, mult: 1, per: points.per };
 		return myRole == 'keys' ? new KeysScorer(chart) : myRole == 'dance' ? new KeysScorer(chart, (c) => danceNotes(c, save.danceLevel ?? 'medium')) : new Scorer(myChart(), TOLERANCE);
 	}
 	/** Hand a role to a player (a seat, or -1: everyone), for everyone in the room. (No key: just split again.) */
@@ -1069,6 +1087,7 @@
 		songT = t;
 		heard = mic.read();
 		if (!paused && vstate == 'playing') {
+			if (myRole == 'dance' && scorer instanceof KeysScorer) scorer.holds(padDown, t);
 			live = scorer.push(t, heard);
 			for (const v of scorer.verdicts.splice(0)) popFor(v, now);
 			// A beat when the next word / note comes in.
@@ -1109,9 +1128,18 @@
 	const onsets = $derived((chart.notes.length ? chart.notes.map((n) => n.start) : chart.lines.flatMap((l) => l.parts.map((p) => p.t))).sort((a, b) => a - b));
 	let lostCrowd = $state(false);
 	function popFor(v: Verdict, now: number) {
+		const r = points.add(v);
+		pts = { total: points.total, streak: points.streak, mult: points.mult, per: points.per };
+		if (save.scoring && r.up) multAt = now;
+		if (save.scoring && r.broke >= 5) {
+			if (v.lane != null) keyPops.push({ at: now + 1, lane: v.lane, text: 'Combo lost', color: '#fb923c' });
+			else pops.push({ at: now, text: 'Combo lost', color: '#fb923c', midi: v.midi });
+		}
 		// The keys: a verdict per note, over its lane.
 		if (v.lane != null) {
-			const [text, color] = v.frac >= 1 ? [v.golden ? 'GOLDEN!' : 'Perfect!', v.golden ? '#fde047' : '#4ade80'] : v.frac >= 0.7 ? ['Great!', '#86efac'] : v.frac > 0 ? ['Good', '#a5b4fc'] : ['Miss', '#f87171'];
+			const [text, color] = v.hold
+				? v.frac >= 1 ? ['Held!', '#4ade80'] : v.frac >= 0.7 ? ['Held', '#86efac'] : v.frac > 0 ? ['Let go', '#a5b4fc'] : ['Dropped', '#f87171']
+				: v.frac >= 1 ? [v.golden ? 'GOLDEN!' : 'Perfect!', v.golden ? '#fde047' : '#4ade80'] : v.frac >= 0.7 ? ['Great!', '#86efac'] : v.frac > 0 ? ['Good', '#a5b4fc'] : ['Miss', '#f87171'];
 			keyPops.push({ at: now, lane: v.lane, text, color });
 			if (!save.scoring) return;
 			const change = v.frac >= 1 ? (v.golden ? 5 : 3) : v.frac >= 0.7 ? 2 : v.frac > 0 ? 1 : -5;
@@ -1325,7 +1353,7 @@
 	let roomErr = $state('');
 	let joinCode = $state('');
 	let busy = $state(false);
-	let partner = $state<{ score: number; h: number; done: number | null } | null>(null);
+	let partner = $state<{ score: number; h: number; done: number | null; donePts?: number } | null>(null);
 	const isHost = $derived(roomView?.you == 0);
 	const me = () => session.playerName || 'You';
 	const theirName = $derived(roomView?.players[roomView.you == 0 ? 1 : 0]?.name ?? 'your friend');
@@ -1479,7 +1507,11 @@
 			finish(!!m.skipped);
 		} else if (k == 'done' && partner) {
 			partner.done = Number(m.score) || 0;
-			if (result) result.theirs = partner.done;
+			partner.donePts = Math.max(0, Math.round(Number(m.pts) || 0));
+			if (result) {
+				result.theirs = partner.done;
+				result.theirPts = partner.donePts;
+			}
 		} else if (!isHost && (k == 'play' || k == 'pause' || k == 'state' || k == 'sync')) {
 			// Follow the host's song: play / pause with it, and catch up if we drift apart.
 			const ht = Number(m.t) || 0;
@@ -1879,7 +1911,13 @@
 					{/if}
 				{/if}
 				{#if myRole == 'sing'}<div class="you">{heard.midi ? noteName(heard.midi) : '—'}{#if live.note}<small> → {noteName(live.note.midi)}{pitchGap(heard.midi, live.note.midi) <= 0.5 && heard.midi ? ' ✓' : ''}</small>{/if}</div>{/if}
-				{#if save.scoring && live.combo >= 3}{#key live.combo}<div class="combo"><span>🔥</span> {myRole != 'sing' ? `${live.combo} in a row!` : `${live.combo}s on it!`}</div>{/key}{/if}
+				{#if save.scoring}
+					<div class="points" aria-label="{pts.total} points, combo {pts.streak}, times {pts.mult}">
+						<b class="ptotal">{pts.total.toLocaleString()}</b>
+						{#key multAt}<span class="mult m{pts.mult}" class:flash={multAt > 0}>×{pts.mult}</span>{/key}
+					</div>
+					{#if pts.streak >= 3}{#key pts.streak}<div class="combo"><span>🔥</span> {pts.streak} combo{pts.mult < 4 ? ` · ×${pts.mult + 1} in ${pts.per * pts.mult - pts.streak}` : ' · max!'}</div>{/key}{/if}
+				{/if}
 			</div>
 			{#if myRole == 'sing'}
 				<canvas class="lane" bind:this={lane}></canvas>
@@ -2080,12 +2118,29 @@
 				{@const g = gradeOf(result.score)}
 				<p class="big-grade" style="--g:{gradeColor(g)}">{g}</p>
 				{#if result.skipped}<p class="hint">Skipped: graded on the part you sang.</p>{/if}
+				{#if result.points != null}
+					<p class="rpoints"><b>{result.points.toLocaleString()}</b> points{result.newHigh ? ' · new high score!' : save.bestPts?.[result.bk] ? ` · high score ${save.bestPts[result.bk].toLocaleString()}` : ''}</p>
+				{/if}
+				{#if result.tally}
+					{@const tl = result.tally}
+					{@const total = Math.max(1, tl.perfect + tl.great + tl.good + tl.miss)}
+					<div class="tally" role="list" aria-label="How your steps went">
+						{#each [['Perfect', tl.perfect, '#4ade80'], ['Great', tl.great, '#86efac'], ['Good', tl.good, '#a5b4fc'], ['Miss', tl.miss, '#f87171']] as [label, n, c] (label)}
+							<div class="trow" role="listitem" style="--c:{c}">
+								<span class="tl">{label}</span>
+								<span class="tbar"><i style="width:{(Number(n) / total) * 100}%"></i></span>
+								<b>{n}</b>
+							</div>
+						{/each}
+						<p class="tcombo">Longest combo <b>{result.bestStreak ?? 0}</b></p>
+					</div>
+				{/if}
 				<p class="rank">{[result.best ? 'New best!' : save.best[result.bk] ? `Best: ${gradeOf(save.best[result.bk])}` : '', result.lost ? 'you lost the crowd for a bit' : ''].filter(Boolean).join(' · ')}</p>
 			{:else}
 				<p class="rank">{result.dance ? 'Nice moves! 🕺' : result.keys ? 'Nice playing! 🎹' : 'Nice singing! 🎤'}</p>
 			{/if}
 			<p><button class="small ghost" onclick={() => result && toggleFav(result.song)}>{result && isFav(result.song) ? '★ In favourites' : '☆ Add to favourites'}</button></p>
-			{#if result.theirs != null}<p class="hint">{theirName}: {gradeOf(result.theirs)}</p>{:else if partner}<p class="hint">Waiting for {theirName}'s score…</p>{/if}
+			{#if result.theirs != null}<p class="hint">{theirName}: {gradeOf(result.theirs)}{result.theirPts != null ? ` · ${result.theirPts.toLocaleString()} points` : ''}</p>{:else if partner}<p class="hint">Waiting for {theirName}'s score…</p>{/if}
 			<div class="row">
 				{#if save.queue.length}<button onclick={nextSong}>Next: {save.queue[0].title}</button>{/if}
 				<button class="ghost" onclick={() => (screen = 'menu')}>Pick songs</button>
@@ -2503,6 +2558,96 @@
 	}
 	@keyframes blink {
 		50% { opacity: 0.45; }
+	}
+	.rpoints {
+		margin: 2px 0 6px;
+		font-size: 0.95rem;
+		color: var(--muted);
+	}
+	.rpoints b {
+		font: 900 1.6rem system-ui, sans-serif;
+		color: #fde047;
+		text-shadow: 0 0 14px rgba(250, 204, 21, 0.5);
+		font-variant-numeric: tabular-nums;
+	}
+	.points {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+	}
+	.ptotal {
+		font: 900 1.35rem system-ui, sans-serif;
+		font-variant-numeric: tabular-nums;
+		color: #fff;
+		text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+	}
+	.mult {
+		padding: 2px 9px;
+		border-radius: 999px;
+		font: italic 900 0.95rem system-ui, sans-serif;
+		background: rgba(255, 255, 255, 0.1);
+		border: 1px solid rgba(255, 255, 255, 0.25);
+		color: #e5e7eb;
+	}
+	.mult.m2 {
+		background: rgba(56, 189, 248, 0.25);
+		border-color: #38bdf8;
+		color: #7dd3fc;
+	}
+	.mult.m3 {
+		background: rgba(167, 139, 250, 0.28);
+		border-color: #a78bfa;
+		color: #c4b5fd;
+	}
+	.mult.m4 {
+		background: rgba(250, 204, 21, 0.3);
+		border-color: #facc15;
+		color: #fde047;
+		box-shadow: 0 0 14px rgba(250, 204, 21, 0.5);
+	}
+	.mult.flash {
+		animation: pop-in 0.35s cubic-bezier(0.2, 1.8, 0.4, 1);
+	}
+	.tally {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		width: min(320px, 100%);
+		margin: 4px auto 10px;
+	}
+	.trow {
+		display: grid;
+		grid-template-columns: 64px 1fr 40px;
+		align-items: center;
+		gap: 10px;
+		font-size: 0.9rem;
+	}
+	.trow .tl {
+		color: var(--c);
+		font-weight: 800;
+		text-align: left;
+	}
+	.trow b {
+		text-align: right;
+		font-variant-numeric: tabular-nums;
+	}
+	.tbar {
+		height: 10px;
+		border-radius: 999px;
+		background: rgba(255, 255, 255, 0.08);
+		overflow: hidden;
+	}
+	.tbar i {
+		display: block;
+		height: 100%;
+		border-radius: inherit;
+		background: var(--c);
+		box-shadow: 0 0 8px var(--c);
+	}
+	.tcombo {
+		margin: 2px 0 0;
+		font-size: 0.85rem;
+		opacity: 0.8;
 	}
 	.big-grade {
 		margin: 6px 0 0;
