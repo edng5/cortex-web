@@ -410,6 +410,20 @@
 		.sound {
 			right: 58px;
 		}
+		/* A game with its own things in the top corners (Rod Rage's score cards on phones): the
+		   buttons tuck in under the right-hand one. */
+		.card:has(:global([data-own-corners])) > .close,
+		.card:has(:global([data-own-corners])) > .sound {
+			top: 45px;
+			width: 34px;
+			height: 34px;
+		}
+		.card:has(:global([data-own-corners])) > .close {
+			right: 4px;
+		}
+		.card:has(:global([data-own-corners])) > .sound {
+			right: 42px;
+		}
 	}
 	@media (pointer: coarse) and (orientation: landscape) {
 		.card:not(.menu) {

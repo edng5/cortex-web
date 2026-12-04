@@ -64,7 +64,8 @@ export interface Book {
 	matches: MatchRecord[];
 }
 
-export const KEPT = 40;
+/** How many matches the history lists (the career totals count every one). */
+export const KEPT = 10;
 
 const emptySide = (): Side => ({ ...emptyTally(), shots: 0, passes: 0, traps: 0, pts: 0 });
 export const emptyBook = (): Book => ({

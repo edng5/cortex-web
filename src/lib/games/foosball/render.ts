@@ -701,6 +701,26 @@ export class Painter {
 		return `${text.slice(0, n).trimEnd()}…`;
 	}
 
+	/** A rounded rectangle's outline, ready to fill or stroke. */
+	private pill(x: number, y: number, w: number, h: number, r: number) {
+		const c = this.ctx;
+		const q = Math.max(0, Math.min(r, w / 2, h / 2));
+		c.beginPath();
+		c.moveTo(x + q, y);
+		c.arcTo(x + w, y, x + w, y + h, q);
+		c.arcTo(x + w, y + h, x, y + h, q);
+		c.arcTo(x, y + h, x, y, q);
+		c.arcTo(x, y, x + w, y, q);
+		c.closePath();
+	}
+
+	/** Colours blending evenly from (x0, y0) to (x1, y1). */
+	private blend(x0: number, y0: number, x1: number, y1: number, ...colors: string[]) {
+		const g = this.ctx.createLinearGradient(x0, y0, x1, y1);
+		colors.forEach((color, i) => g.addColorStop(i / (colors.length - 1), color));
+		return g;
+	}
+
 	private hudBar(sc: Scene) {
 		const c = this.ctx;
 		const s = sc.s;
@@ -709,34 +729,54 @@ export class Painter {
 		const W = CW / k;
 		c.save();
 		c.scale(k, k);
-		c.fillStyle = '#123d24';
+		c.fillStyle = this.blend(0, 0, 0, HUD - 6, '#143f28', '#0a2316');
 		c.fillRect(0, 0, W, HUD - 6);
-		c.fillStyle = '#0c2a19';
-		c.fillRect(0, HUD - 9, W, 3);
+		c.fillStyle = '#06170e';
+		c.fillRect(0, HUD - 8, W, 2);
 		for (const side of [0, 1]) {
 			const team = (side == 0 ? sc.view : 1 - sc.view) as Team;
 			const edge = side == 0 ? 14 + (sc.inset?.[0] ?? 0) / k : W - 14 - (sc.inset?.[1] ?? 0) / k;
 			const to = side == 0 ? 1 : -1;
 			const align: CanvasTextAlign = side == 0 ? 'left' : 'right';
-			c.fillStyle = TEAM_COLOR[team];
-			c.fillRect(side == 0 ? 0 : W - 6, 0, 6, HUD - 9);
+			const light = team == 0 ? '#8fccff' : '#ff9a90';
+			// The side's card: its colour from the outer end, fading away towards the middle.
+			const from = edge - to * 10;
+			const inner = W / 2 - to * 62;
+			this.pill(Math.min(from, inner), 2.5, Math.abs(inner - from), 39, 11);
+			c.fillStyle = this.blend(from, 0, inner, 0, `${TEAM_COLOR[team]}cc`, `${TEAM_COLOR[team]}33`, '#04120a8c');
+			c.fill();
+			c.lineWidth = 1.2;
+			c.strokeStyle = `${light}77`;
+			c.stroke();
 			// A long name (2 v 2) stops short of the score.
 			const name = this.fitted(sc.names[team] || TEAM_NAME[team], to * (W / 2 - to * 122 - edge), 13);
-			this.label(name, edge, 13, 13, '#fff', align, false);
+			this.label(name, edge, 14, 13, '#fff', align, false);
 			// Hype: full means your next hard shot is a super shot.
 			if (s.arcade) {
 				const x = side == 0 ? edge : edge - 120;
 				const full = s.hype[team] >= 100;
-				c.fillStyle = '#0c2a19';
-				c.fillRect(x, 25, 120, 9);
-				c.fillStyle = full ? (Math.floor(sc.time * 6) % 2 ? '#fff3a0' : '#facc15') : '#c084fc';
+				this.pill(x, 26, 120, 9, 4.5);
+				c.fillStyle = '#020c07bf';
+				c.fill();
 				const w = (116 * s.hype[team]) / 100;
-				c.fillRect(side == 0 ? x + 2 : x + 118 - w, 27, w, 5);
-				if (full) this.label('SUPER', x + 60, 30, 9, '#3a2a00', 'center', false);
+				if (w > 0) {
+					const flash = Math.floor(sc.time * 6) % 2;
+					this.pill(side == 0 ? x + 2 : x + 118 - w, 28, w, 5, 2.5);
+					c.fillStyle = full ? (flash ? '#fff3a0' : '#facc15') : this.blend(edge, 0, edge + to * 120, 0, '#8b5cf6', '#e879f9');
+					c.fill();
+				}
+				if (full) this.label('SUPER', x + 60, 31, 8, '#3a2a00', 'center', false);
 			}
-			this.label(`${s.score[team]}`, W / 2 - to * 92, 24, 30, team == 0 ? '#8fccff' : '#ff9a90', 'center', true);
+			// The score, on a tile in the side's colour.
+			const mid = W / 2 - to * 92;
+			this.pill(mid - 23, 5, 46, 34, 9);
+			c.fillStyle = this.blend(0, 5, 0, 39, shade(TEAM_COLOR[team], 1.4), TEAM_COLOR[team], shade(TEAM_COLOR[team], 0.62));
+			c.fill();
+			c.strokeStyle = '#ffffff73';
+			c.stroke();
+			this.label(`${s.score[team]}`, mid, 23, 26, '#fff', 'center', true);
 			if (s.arcade) {
-				this.label(`${s.pts[team]} pts`, W / 2 - to * (k > 1 ? 122 : 150), 23, 11, '#bfe8c4', side == 0 ? 'right' : 'left', false);
+				this.label(`${s.pts[team]} pts`, W / 2 - to * (k > 1 ? 121 : 150), 23, 11, '#e2f4e6', side == 0 ? 'right' : 'left', false);
 				const fx = s.fx[team];
 				const chips: [string, number][] = [];
 				if (fx.fire > 0) chips.push(['🔥', fx.fire]);
@@ -750,9 +790,15 @@ export class Painter {
 				chips.slice(0, 4).forEach(([icon, secs], n) => this.label(`${icon}${Math.ceil(secs)}`, edge + to * (140 + n * 36), k > 1 ? 34 : 30, 12, '#fff', align, false, ARIAL));
 			}
 		}
-		this.label(`FIRST TO ${s.goals}`, W / 2, 15, 12, '#bfe8c4', 'center', false);
-		if (s.gold) this.label(`★ GOLDEN CORNERS ${Math.ceil(s.gold.t)}`, W / 2, 32, 10, '#ffe14a', 'center', false);
-		else this.label('–', W / 2, 32, 12, '#6aa578', 'center', false);
+		// Between them: the target, or the golden corners' clock while they glow.
+		this.pill(W / 2 - 56, 6, 112, 32, 10);
+		c.fillStyle = s.gold ? this.blend(0, 6, 0, 38, '#fde047', '#f59e0b') : '#05140cbf';
+		c.fill();
+		c.strokeStyle = s.gold ? '#fff3a0' : '#ffffff2e';
+		c.stroke();
+		const ink = s.gold ? '#3a2400' : '#bfe8c4';
+		this.label(s.gold ? '★ GOLD CORNERS' : 'FIRST TO', W / 2, 15, 9, ink, 'center', false);
+		this.label(s.gold ? `${Math.ceil(s.gold.t)}s` : `${s.goals}`, W / 2, 28.5, 14, s.gold ? ink : '#fff', 'center', false);
 		c.restore();
 	}
 

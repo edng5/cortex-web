@@ -18,7 +18,7 @@
 	import { CH, CW, OX, OY, Painter } from './render';
 	import type { Ev, State } from './sim';
 	import Stats from './Stats.svelte';
-	import { addMatch, clock, emptyBook, matchRecord, type Book, type MatchRecord } from './stats';
+	import { KEPT, addMatch, clock, emptyBook, matchRecord, type Book, type MatchRecord } from './stats';
 
 	let { active, onquit, loggedIn }: GameUiProps = $props();
 
@@ -40,6 +40,8 @@
 		savedAt: number;
 	}
 	let save = $state<Save>(loadSave<Save>(KEY, { autoLift: true, arcade: true, difficulty: 1, wins: [0, 0, 0, 0], best: [0, 0, 0, 0], games: 0, book: emptyBook(), savedAt: 0 }));
+	// (A history saved when more matches were listed.)
+	save.book.matches = save.book.matches.slice(0, KEPT);
 	function keep() {
 		save.savedAt = Date.now();
 		writeSave(KEY, $state.snapshot(save));
@@ -325,11 +327,13 @@
 	/** The room the game has. */
 	let boxW = $state(0);
 	let boxH = $state(0);
-	/** A phone: in a match the table fills the screen, under a score bar of the page's own. */
+	/** A phone: in a match the table fills the screen, with a small score card in each top corner. */
 	const compact = $derived(touch && boxH > 0 && boxH <= 520);
-	/** The table with its rails, in canvas units, and the screen pixels the score bar takes. */
+	/** A match on a phone: the top corners are the score cards', and the buttons sit under them. */
+	const cornered = $derived(view == 'match' && compact);
+	/** The table with its rails, in canvas units, and how far down the screen the score cards reach. */
 	const SHOWN = { left: 10, right: 950, top: OY - 14, bottom: OY + FH + 26 };
-	const BAR = 40;
+	const CARDS = 36;
 	/** The camera: canvas units at the screen's top left, screen pixels to a unit, and whether it was zoomed. */
 	let cam = { x: 0, y: 0, k: 1, zoomed: false };
 	const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
@@ -347,12 +351,13 @@
 	function lookAt(s: State, p: Pilot | null, side: Team, dt: number) {
 		const wide = SHOWN.right - SHOWN.left;
 		const tall = SHOWN.bottom - SHOWN.top;
-		// Room is left at each end for the controls, as far as the screen can spare it.
-		const whole = Math.min((boxH - BAR + 2) / tall, Math.max((boxW - 146) / wide, (boxW / wide) * 0.9));
+		// Room is left at each end for the controls, as far as the screen can spare it. (The score
+		// cards just lie over the far corners.)
+		const whole = Math.min((boxH - 4) / tall, Math.max((boxW - 146) / wide, (boxW / wide) * 0.9));
 		const close = ZOOMS[zoomAt()].by;
 		if (close == 1) {
 			const left = Math.max(0, (boxW - wide * whole) / 2 - 7);
-			const top = BAR - 2 + Math.max(0, boxH - BAR + 2 - tall * whole) / 2;
+			const top = 2 + Math.max(0, boxH - 4 - tall * whole) / 2;
 			cam = { x: SHOWN.left - left / whole, y: SHOWN.top - top / whole, k: whole, zoomed: false };
 			return;
 		}
@@ -363,14 +368,16 @@
 		const by = OY + (!ball ? FH / 2 : side == 1 ? FH - ball.y : ball.y);
 		// (It can go far enough past an end or the near wall to bring them out from under the controls.)
 		const tx = within(bx - boxW / 2 / k, SHOWN.left - 66 / k, SHOWN.right + (80 - boxW) / k);
-		const ty = within(by - (boxH + BAR) / 2 / k, SHOWN.top - BAR / k, SHOWN.bottom + (44 - boxH) / k);
+		const ty = within(by - (boxH + CARDS) / 2 / k, SHOWN.top - CARDS / k, SHOWN.bottom + (44 - boxH) / k);
 		// (A new zoom level jumps straight there, even while paused.)
 		const ease = cam.zoomed && cam.k == k ? 1 - Math.exp(-dt * 4.5) : 1;
 		cam = { x: cam.x + (tx - cam.x) * ease, y: cam.y + (ty - cam.y) * ease, k, zoomed: true };
 	}
-	/** The phone score bar: your side first. */
+	/** The phone's score cards: your side first. */
 	interface Score {
 		goals: number;
+		/** The ball is about to be served (when the target score is shown). */
+		serving: boolean;
 		arcade: boolean;
 		/** Seconds the golden corners have left (0: none). */
 		gold: number;
@@ -386,6 +393,7 @@
 	function tellScore(s: State, mine: Team, who: [string, string]) {
 		const next: Score = {
 			goals: s.goals,
+			serving: s.phase == 'serve',
 			arcade: s.arcade,
 			gold: s.gold ? Math.ceil(s.gold.t) : 0,
 			sides: [mine, (1 - mine) as Team].map((t) => ({
@@ -490,7 +498,7 @@
 				hintSize: phone ? 11 / cam.k : touch ? 16 : undefined,
 				inset: inMatch && touch && !phone ? corners() : undefined,
 				zoom: touch ? 1.15 : undefined,
-				screen: phone ? { cx: cam.x + boxW / 2 / cam.k, top: cam.y + BAR / cam.k, bottom: cam.y + boxH / cam.k } : undefined
+				screen: phone ? { cx: cam.x + boxW / 2 / cam.k, top: cam.y + 20 / cam.k, bottom: cam.y + boxH / cam.k } : undefined
 			},
 			moving ? dt : 0
 		);
@@ -767,7 +775,8 @@
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={release} />
 
-<div class="rr" bind:clientWidth={boxW} bind:clientHeight={boxH}>
+<!-- (data-own-corners tells the pop-up to move its own buttons out of the top corners.) -->
+<div class="rr" class:cornered data-own-corners={cornered ? '' : undefined} bind:clientWidth={boxW} bind:clientHeight={boxH}>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<canvas
 		bind:this={canvas}
@@ -788,26 +797,27 @@
 			<!-- A quick way round the zoom levels (also under Controls & settings). -->
 			<button class="corner touch zoom" class:on={zoomAt() > 0} onclick={() => setZoom((zoomAt() + 1) % ZOOMS.length)} aria-label="Zoom: {ZOOMS[zoomAt()].name}. Tap to change" hidden={!!ended}>🔍{#if zoomAt()}<small>{zoomAt()}</small>{/if}</button>
 			{#if bar}
-				<div class="hudbar">
+				<!-- A small card for each side in its own top corner; the middle stays clear. -->
+				<div class="hud">
 					{#each bar.sides as side, n (n)}
-						<div class="hudside" class:right={n == 1} style="--team: {side.color}; --light: {side.light}">
-							<b>{side.name}</b>
-							<span>
+						<div class="hudcard" class:right={n == 1} style="--team: {side.color}; --light: {side.light}">
+							<div class="who">
+								<b>{side.name}</b>
 								{#if bar.arcade}
-									<i class:full={side.hype >= 100}><em style="width: {side.hype}%"></em></i>
-									<small>{side.pts} pts</small>
-									{#if side.fx}<small>{side.fx}</small>{/if}
+									<span>
+										<i class:full={side.hype >= 100}><em style="width: {side.hype}%"></em></i>
+										<small>{side.fx || `${side.pts} pts`}</small>
+									</span>
 								{/if}
-							</span>
-							<strong>{side.score}</strong>
-						</div>
-						{#if n == 0}
-							<div class="hudmid" class:gold={bar.gold > 0}>
-								<small>{bar.gold ? '★ gold' : 'first to'}</small>
-								<b>{bar.gold || bar.goals}</b>
 							</div>
-						{/if}
+							{#key side.score}<strong class:scored={side.score > 0}>{side.score}</strong>{/key}
+						</div>
 					{/each}
+					{#if bar.gold}
+						<span class="hudpill gold">★ gold corners {bar.gold}</span>
+					{:else if bar.serving}
+						<span class="hudpill">first to {bar.goals}</span>
+					{/if}
 				</div>
 			{/if}
 		{/if}
@@ -1517,110 +1527,158 @@
 		border-color: #ffe14a;
 		background: #2f7a45;
 	}
-	/* The phone score bar, between the buttons in the top corners. */
-	.hudbar {
+	/* Phones: a small score card in each top corner, lying over the table. */
+	.hud {
+		position: absolute;
+		inset: 0 0 auto;
+		pointer-events: none;
+		--edge-l: max(4px, env(safe-area-inset-left));
+		--edge-r: max(4px, env(safe-area-inset-right));
+	}
+	.hudcard {
 		position: absolute;
 		top: 3px;
-		left: 90px;
-		right: 104px;
-		height: 37px;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-		gap: 4px;
-		pointer-events: none;
-	}
-	.hudside,
-	.hudmid {
-		border-radius: 9px;
-		background: rgba(9, 38, 22, 0.94);
-	}
-	.hudside {
-		display: grid;
-		grid-template-areas: 'name score' 'more score';
-		grid-template-columns: minmax(0, 1fr) auto;
-		grid-template-rows: 20px 14px;
-		align-content: center;
-		column-gap: 8px;
-		padding: 0 8px;
-		border-left: 5px solid var(--team);
-	}
-	.hudside.right {
-		grid-template-areas: 'score name' 'score more';
-		grid-template-columns: auto minmax(0, 1fr);
-		border-left: 0;
-		border-right: 5px solid var(--team);
-		text-align: right;
-	}
-	.hudside b {
-		grid-area: name;
-		overflow: hidden;
-		font: 800 15px/20px system-ui, sans-serif;
-		white-space: nowrap;
-		text-overflow: ellipsis;
-	}
-	.hudside span {
-		grid-area: more;
+		left: var(--edge-l);
 		display: flex;
 		align-items: center;
 		gap: 6px;
-		overflow: hidden;
-		font: 700 11px/14px system-ui, sans-serif;
-		white-space: nowrap;
-		color: #bfe8c4;
+		box-sizing: border-box;
+		width: clamp(122px, 20cqw, 156px);
+		height: 33px;
+		padding: 2px 2px 2px 8px;
+		border-radius: 11px;
+		border: 1px solid color-mix(in srgb, var(--light) 50%, transparent);
+		background: linear-gradient(100deg, color-mix(in srgb, var(--team) 62%, rgba(5, 20, 12, 0.9)), rgba(5, 20, 12, 0.8) 72%);
+		box-shadow:
+			0 3px 9px rgba(0, 0, 0, 0.45),
+			inset 0 1px 0 rgba(255, 255, 255, 0.18);
+		color: #fff;
 	}
-	.hudside.right span {
+	.hudcard.right {
+		left: auto;
+		right: var(--edge-r);
 		flex-direction: row-reverse;
+		padding: 2px 8px 2px 2px;
+		text-align: right;
+		background: linear-gradient(260deg, color-mix(in srgb, var(--team) 62%, rgba(5, 20, 12, 0.9)), rgba(5, 20, 12, 0.8) 72%);
 	}
-	.hudside small {
-		font-size: 11px;
-	}
-	/* The hype bar. */
-	.hudside i {
-		flex: 0 1 54px;
-		display: flex;
-		height: 7px;
-		border-radius: 4px;
-		background: #03100a;
-		overflow: hidden;
-	}
-	.hudside.right i {
-		justify-content: flex-end;
-	}
-	.hudside em {
-		height: 100%;
-		background: #c084fc;
-	}
-	.hudside .full em {
-		background: #facc15;
-		box-shadow: 0 0 6px #facc15;
-	}
-	.hudside strong {
-		grid-area: score;
-		align-self: center;
-		font: 900 27px/1 'Arial Black', 'Arial Bold', Gadget, Arial, sans-serif;
-		color: var(--light);
-	}
-	.hudmid {
+	.who {
+		flex: 1;
 		display: flex;
 		flex-direction: column;
-		align-items: center;
 		justify-content: center;
-		min-width: 50px;
-		padding: 0 4px;
-		line-height: 1.1;
-		color: #bfe8c4;
+		gap: 2px;
+		min-width: 0;
 	}
-	.hudmid small {
-		font-size: 9px;
-		font-weight: 700;
+	.who b {
+		overflow: hidden;
+		font: 800 11.5px/13px system-ui, sans-serif;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+	}
+	.who span {
+		display: flex;
+		align-items: center;
+		gap: 4px;
+	}
+	.right .who span {
+		flex-direction: row-reverse;
+	}
+	/* The hype bar. */
+	.who i {
+		flex: 1 1 0;
+		display: flex;
+		min-width: 16px;
+		height: 5px;
+		border-radius: 3px;
+		background: rgba(0, 0, 0, 0.55);
+		overflow: hidden;
+	}
+	.right .who i {
+		justify-content: flex-end;
+	}
+	.who em {
+		height: 100%;
+		border-radius: 3px;
+		background: linear-gradient(90deg, #8b5cf6, #e879f9);
+		transition: width 0.25s;
+	}
+	.who i.full em {
+		background: linear-gradient(90deg, #f59e0b, #fde047);
+		animation: hype 0.45s ease-in-out infinite alternate;
+	}
+	.who small {
+		flex: none;
+		font: 700 9px/10px system-ui, sans-serif;
+		white-space: nowrap;
+		color: #dcf3e1;
+	}
+	.hudcard strong {
+		flex: none;
+		display: grid;
+		place-items: center;
+		min-width: 28px;
+		height: 27px;
+		padding: 0 2px;
+		border-radius: 8px;
+		background: linear-gradient(180deg, color-mix(in srgb, var(--team) 62%, #fff), var(--team) 48%, color-mix(in srgb, var(--team) 62%, #000));
+		box-shadow:
+			inset 0 1px 0 rgba(255, 255, 255, 0.55),
+			0 2px 4px rgba(0, 0, 0, 0.45);
+		font: 900 18px/1 'Arial Black', 'Arial Bold', Gadget, Arial, sans-serif;
+		text-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+	}
+	/* A goal: the new number jumps in. */
+	.hudcard strong.scored {
+		animation: scored 0.6s ease-out;
+	}
+	@keyframes scored {
+		0% {
+			transform: scale(1.9);
+			filter: brightness(1.9);
+		}
+		60% {
+			transform: scale(0.92);
+		}
+	}
+	@keyframes hype {
+		to {
+			filter: brightness(1.45);
+		}
+	}
+	/* Top middle, only now and then: the target before a serve, or the golden corners' clock. */
+	.hudpill {
+		position: absolute;
+		top: 4px;
+		left: 50%;
+		transform: translateX(-50%);
+		padding: 2px 9px;
+		border-radius: 999px;
+		border: 1px solid rgba(255, 255, 255, 0.2);
+		background: rgba(5, 20, 12, 0.75);
+		font: 800 9px/11px system-ui, sans-serif;
+		letter-spacing: 0.07em;
 		text-transform: uppercase;
+		white-space: nowrap;
+		color: #dcf3e1;
 	}
-	.hudmid b {
-		font: 900 16px 'Arial Black', 'Arial Bold', Gadget, Arial, sans-serif;
+	.hudpill.gold {
+		border-color: #fff3a0;
+		background: linear-gradient(#fde047, #f59e0b);
+		color: #3a2400;
 	}
-	.hudmid.gold {
-		background: rgba(92, 70, 6, 0.95);
-		color: #ffe14a;
+	/* ☰ and 🔍 tuck in under your card (the pop-up's own buttons under the other: see GamePopup),
+	   and the panels keep clear of both pairs. */
+	.cornered .corner.touch {
+		top: 39px;
+		left: max(4px, env(safe-area-inset-left));
+	}
+	.cornered .corner.touch.zoom {
+		left: calc(max(4px, env(safe-area-inset-left)) + 38px);
+	}
+	.cornered .overlay {
+		padding-inline: 80px;
 	}
 	.net {
 		position: absolute;
@@ -1819,6 +1877,10 @@
 		transform: scale(0.94);
 	}
 	/* Phones: slimmer controls, kept to the ends of the screen so the table stays clear. */
+	/* (Below ☰ and 🔍.) */
+	.drag.compact {
+		top: 74px;
+	}
 	.drag.compact .slider {
 		--knob: 48px;
 		--long: min(196px, 100% - 96px);

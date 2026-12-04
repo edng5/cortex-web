@@ -354,7 +354,7 @@ against the computer or other players online.
 - **Arcade extras:** power-ups (Fireball, Freeze, Magnet, Big Boots, Turbo, Goal Guard, Multiball,
   Wide Goal), points for skill shots like the Rocket, Curler or Tiki-taka, a hype bar that charges a
   super shot, and corners that sometimes glow gold, where a goal counts twice.
-- **Your stats:** every match ends with a full-time stat sheet, and career totals and your latest 40
+- **Your stats:** every match ends with a full-time stat sheet, and career totals and your latest 10
   matches are kept in a history.
 
 ### Controls
