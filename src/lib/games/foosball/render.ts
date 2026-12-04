@@ -46,6 +46,8 @@ export interface Scene {
 	hintSize?: number;
 	/** How far the score bar's left and right ends move in, to clear buttons over its corners. */
 	inset?: [number, number];
+	/** How much bigger the score bar and your rods' names are drawn (phones). */
+	zoom?: number;
 }
 
 interface Bit {
@@ -438,7 +440,7 @@ export class Painter {
 			this.handle(sc, i, true);
 			const X = this.sx(RODS[i].x);
 			const mine = sc.mine.includes(i);
-			if (mine) this.label(names[RODS[i].role], X, OY + FH + 44, 10, sc.active.includes(i) ? '#ffe14a' : '#bfe8c4', 'center', true);
+			if (mine) this.label(names[RODS[i].role], X, OY + FH + 44, 10 * (sc.zoom ?? 1), sc.active.includes(i) ? '#ffe14a' : '#bfe8c4', 'center', true);
 			const r = sc.s.rods[i];
 			if (mine && sc.active.includes(i) && r.mode == COCK) {
 				c.fillStyle = '#0b2a14';
@@ -636,21 +638,38 @@ export class Painter {
 		this.bits = this.bits.filter((p) => p.life > 0);
 	}
 
+	/** `text`, cut short with … if `label` would draw it wider than `width`. */
+	private fitted(text: string, width: number, size: number) {
+		const c = this.ctx;
+		c.font = `bold ${size}px ${ARIAL_BLACK}`;
+		if (c.measureText(text).width <= width) return text;
+		let n = text.length - 1;
+		while (n > 1 && c.measureText(`${text.slice(0, n)}…`).width > width) n--;
+		return `${text.slice(0, n).trimEnd()}…`;
+	}
+
 	private hudBar(sc: Scene) {
 		const c = this.ctx;
 		const s = sc.s;
+		// Zoomed: the bar is laid out narrower, then scaled up to the full width, so all of it grows.
+		const k = sc.zoom ?? 1;
+		const W = CW / k;
+		c.save();
+		c.scale(k, k);
 		c.fillStyle = '#123d24';
-		c.fillRect(0, 0, CW, HUD - 6);
+		c.fillRect(0, 0, W, HUD - 6);
 		c.fillStyle = '#0c2a19';
-		c.fillRect(0, HUD - 9, CW, 3);
+		c.fillRect(0, HUD - 9, W, 3);
 		for (const side of [0, 1]) {
 			const team = (side == 0 ? sc.view : 1 - sc.view) as Team;
-			const edge = side == 0 ? 14 + (sc.inset?.[0] ?? 0) : CW - 14 - (sc.inset?.[1] ?? 0);
+			const edge = side == 0 ? 14 + (sc.inset?.[0] ?? 0) / k : W - 14 - (sc.inset?.[1] ?? 0) / k;
 			const to = side == 0 ? 1 : -1;
 			const align: CanvasTextAlign = side == 0 ? 'left' : 'right';
 			c.fillStyle = TEAM_COLOR[team];
-			c.fillRect(side == 0 ? 0 : CW - 6, 0, 6, HUD - 9);
-			this.label(sc.names[team] || TEAM_NAME[team], edge, 13, 13, '#fff', align, false);
+			c.fillRect(side == 0 ? 0 : W - 6, 0, 6, HUD - 9);
+			// A long name (2 v 2) stops short of the score.
+			const name = this.fitted(sc.names[team] || TEAM_NAME[team], to * (W / 2 - to * 122 - edge), 13);
+			this.label(name, edge, 13, 13, '#fff', align, false);
 			// Hype: full means your next hard shot is a super shot.
 			if (s.arcade) {
 				const x = side == 0 ? edge : edge - 120;
@@ -662,9 +681,9 @@ export class Painter {
 				c.fillRect(side == 0 ? x + 2 : x + 118 - w, 27, w, 5);
 				if (full) this.label('SUPER', x + 60, 30, 9, '#3a2a00', 'center', false);
 			}
-			this.label(`${s.score[team]}`, CW / 2 - to * 92, 24, 30, team == 0 ? '#8fccff' : '#ff9a90', 'center', true);
+			this.label(`${s.score[team]}`, W / 2 - to * 92, 24, 30, team == 0 ? '#8fccff' : '#ff9a90', 'center', true);
 			if (s.arcade) {
-				this.label(`${s.pts[team]} pts`, CW / 2 - to * 150, 23, 11, '#bfe8c4', side == 0 ? 'right' : 'left', false);
+				this.label(`${s.pts[team]} pts`, W / 2 - to * (k > 1 ? 122 : 150), 23, 11, '#bfe8c4', side == 0 ? 'right' : 'left', false);
 				const fx = s.fx[team];
 				const chips: [string, number][] = [];
 				if (fx.fire > 0) chips.push(['🔥', fx.fire]);
@@ -674,12 +693,14 @@ export class Painter {
 				if (fx.shield > 0) chips.push(['🛡️', fx.shield]);
 				if (fx.ice > 0) chips.push(['❄️', fx.ice]);
 				if (fx.wide > 0) chips.push(['🥅', fx.wide]);
-				chips.slice(0, 4).forEach(([icon, secs], n) => this.label(`${icon}${Math.ceil(secs)}`, edge + to * (140 + n * 36), 30, 12, '#fff', align, false, ARIAL));
+				// (Zoomed, the bar is tighter: these sit a little lower, and the points nearer the score.)
+				chips.slice(0, 4).forEach(([icon, secs], n) => this.label(`${icon}${Math.ceil(secs)}`, edge + to * (140 + n * 36), k > 1 ? 34 : 30, 12, '#fff', align, false, ARIAL));
 			}
 		}
-		this.label(`FIRST TO ${s.goals}`, CW / 2, 15, 12, '#bfe8c4', 'center', false);
-		if (s.gold) this.label(`★ GOLDEN CORNERS ${Math.ceil(s.gold.t)}`, CW / 2, 32, 10, '#ffe14a', 'center', false);
-		else this.label('–', CW / 2, 32, 12, '#6aa578', 'center', false);
+		this.label(`FIRST TO ${s.goals}`, W / 2, 15, 12, '#bfe8c4', 'center', false);
+		if (s.gold) this.label(`★ GOLDEN CORNERS ${Math.ceil(s.gold.t)}`, W / 2, 32, 10, '#ffe14a', 'center', false);
+		else this.label('–', W / 2, 32, 12, '#6aa578', 'center', false);
+		c.restore();
 	}
 
 	private texts(sc: Scene, dt: number) {

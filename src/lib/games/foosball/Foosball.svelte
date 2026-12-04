@@ -368,7 +368,7 @@
 			if (inMatch) sound(e, match.view);
 		}
 		if (inMatch) watchEnd(s, match.view, moving ? dt : 0);
-		painter.paint(ctx, { s, view: inMatch ? match.view : 0, time, mine: p?.rods ?? [], active: p && !ended ? p.active : [], names: who, ease: match.ease, hud: inMatch, hint: inMatch && s.n < HINT_STEPS ? hint() : undefined, hintSize: touch ? 16 : undefined, inset: inMatch && touch ? corners() : undefined }, moving ? dt : 0);
+		painter.paint(ctx, { s, view: inMatch ? match.view : 0, time, mine: p?.rods ?? [], active: p && !ended ? p.active : [], names: who, ease: match.ease, hud: inMatch, hint: inMatch && s.n < HINT_STEPS ? hint() : undefined, hintSize: touch ? 16 : undefined, inset: inMatch && touch ? corners() : undefined, zoom: touch ? 1.15 : undefined }, moving ? dt : 0);
 		if (slider && p) slider.style.setProperty('--at', ((p.knob(sliding) + 1) / 2).toFixed(3));
 	}
 
