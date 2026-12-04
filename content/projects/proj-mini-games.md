@@ -1,7 +1,7 @@
 ---
 title: "E.Ngine Games"
-subtitle: "Top Gun · Fishy · Space Invaders · Frogger · Pong × Brick Breaker · iSpy · FishMart · Chess · Four in a Row · Block Drop · Check-up · Keyboard Karaoke"
-summary: "E.Ngine Games: twelve games playable on the site. Six are Edward's high-school games (Top Gun, Fishy, Space Invaders, Frogger, Pong × Brick Breaker and iSpy), ported to TypeScript, plus FishMart, Block Drop, online Chess and Four in a Row, Check-up, motion-controlled street ball, and Keyboard Karaoke."
+subtitle: "Top Gun · Fishy · Space Invaders · Frogger · Pong × Brick Breaker · iSpy · FishMart · Rod Rage · Block Drop · Check-up · Keyboard Karaoke"
+summary: "E.Ngine Games: eleven games playable on the site. Six are Edward's high-school games (Top Gun, Fishy, Space Invaders, Frogger, Pong × Brick Breaker and iSpy), ported to TypeScript, plus FishMart, Rod Rage arcade foosball, Block Drop, Check-up, motion-controlled street ball, and Keyboard Karaoke."
 tags: [game-development, java, typescript, python, pygame, games, high-school, simulation, how-to-play]
 weight: 2
 icon: /games/engine-icon.png
@@ -22,20 +22,20 @@ captions:
 links:
   - { label: "Classic mini-games on GitHub", url: "https://github.com/edng5/classic-minigames", kind: github }
   - { label: "I Spy on GitHub", url: "https://github.com/edng5/ispy", kind: github }
-related: [int-video-games, edu-john-cabot]
+related: [int-video-games, int-foosball, edu-john-cabot]
 ---
 
 <!-- play: engine -->
 
 ## E.Ngine Games
-Twelve games playable right here: six are Edward's high-school and university Java and Python
-games, ported to TypeScript, and six are new. Each has its own soundtrack, saves sync to your
+Eleven games playable right here: six are Edward's high-school and university Java and Python
+games, ported to TypeScript, and five are new. Each has its own soundtrack, saves sync to your
 account, and signed-in players get global leaderboards and online play.
 
 <!-- details: Under the hood -->
 
 ### The engine
-E.Ngine is the small framework all twelve games share, built into this SvelteKit site (Svelte 5,
+E.Ngine is the small framework all eleven games share, built into this SvelteKit site (Svelte 5,
 TypeScript, a Node server and SQLite). Each game is code-split and lazy-loaded (a dynamic
 `import()`) from a registry when you open it. The arcade games implement one interface: a
 fixed-rate `tick()` (the body of the original Java `run()` loop), `paint()` onto a canvas, key and
@@ -53,8 +53,8 @@ integer maths, so they play exactly as they did; smooth motion between grid cell
 tweened. Collision is mostly axis-aligned bounding boxes, with pixel masks where
 shape matters (Fishy). Frogger and FishMart share
 a tiny software voxel renderer (box models with lit tops and shaded fronts, depth-sorted with the
-painter's algorithm), and Check-up is real 3D in three.js / WebGL with instanced meshes and shadow
-maps.
+painter's algorithm), Rod Rage draws its table in the same chunky style, and Check-up is real 3D in
+three.js / WebGL with instanced meshes and shadow maps.
 
 ### Sound
 There are no audio files. Every soundtrack and sound effect is synthesized live with the Web Audio
@@ -72,14 +72,13 @@ phone. Saves are validated and size-capped on the server, backed up, and a save 
 out never overwrites an account's progress just for being newer.
 
 ### Multiplayer
-Online games use rooms with 6-digit codes or a ranked matchmaking queue. Each player keeps a
-**Server-Sent Events** stream open for updates and sends actions as `POST` requests, so it all runs
-over ordinary HTTPS with no extra ports. Turn-based games (Chess, Four in a Row) are
-**server-authoritative**: the server validates every move with the same rules module the browser
-uses and keeps the clocks. Real-time games (Fishy, Check-up) are **host-authoritative**: the host's
-browser runs the simulation and streams state snapshots, the guest sends inputs, and the server
-only relays between the room's two players. Ratings use Elo, and a player who drops out has a
-short grace period to reconnect.
+Online games use rooms with 6-digit codes or matchmaking. Rod Rage is **server-authoritative**: the
+server runs the match itself and talks to each player over a **WebSocket**. Fishy and Check-up are
+**host-authoritative**: the host's browser runs the simulation and streams state snapshots, the
+guest sends inputs, and the server only relays between the room's two players, over a
+**Server-Sent Events** stream and `POST` requests. Either way it all runs over the site's ordinary
+HTTPS connection with no extra ports. Fishy and Check-up results feed Elo ratings, and a player who
+drops out has a grace period to reconnect.
 
 ### Security
 - **Passwordless sign-in** (Google OAuth or a one-time email code), so there are no passwords to
@@ -88,7 +87,7 @@ short grace period to reconnect.
 - **Personal data** like emails is encrypted at rest; public leaderboards show a nickname or a
   masked email.
 - **The server never trusts the client**: every request is checked against the player's session,
-  only a room's two players can see or act in it, turn-based moves are rule-checked on the server,
+  only a room's own players can see or act in it, Rod Rage matches are played out on the server,
   impossible scores are rejected, and sensitive actions are rate-limited.
 - **Nicknames** are filtered for slurs and profanity, including disguised spellings.
 - **Privacy**: Check-up's camera never leaves your device; online games send only a few numbers
@@ -338,34 +337,45 @@ the leaderboard.
 
 <!-- /details -->
 
-## ![](/games/icons/chess.png) Chess and Four in a Row
-Online against other players: ranked matchmaking with a rating, or a custom game with a friend's
-room code.
+## ![](/games/icons/foosball.png) Rod Rage
+Arcade foosball: trap, pass, curl and bank your shots, grab power-ups and pull off skill shots,
+against the computer or other players online.
 
-<!-- details: Chess and Four in a Row -->
+<!-- details: Rod Rage -->
 
 ### How to play
-- **Ranked:** matched with someone else who's looking; random first move, 10 minutes each, rated.
-- **Custom:** share a 6-digit room code; choose who goes first, takebacks and a clock. Not rated.
-- Resign, offer a draw (chess), ask for a takeback or a rematch. Pick a board theme.
+- Each side has four rods, like a real table: goalie (1 figure), defence (2), midfield (5) and
+  attack (3).
+- **Single player:** Easy, Medium, Hard or Legend, first to 8. Each level has its own leaderboard.
+- **Online:** 1 v 1 or 2 v 2, with a 6-digit room code or a quick match, and computer players can fill
+  empty seats. Rooms play to 5, 8 or 10. You need to be signed in.
+- **Technique:** trap the ball (for up to 6 seconds), pass it between rows or along a rod, charge,
+  angle and curl your shots, and bank them off the walls and corner ramps.
+- **Arcade extras:** power-ups (Fireball, Freeze, Magnet, Big Boots, Turbo, Goal Guard, Multiball,
+  Wide Goal), points for skill shots like the Rocket, Curler or Tiki-taka, a hype bar that charges a
+  super shot, and corners that sometimes glow gold, where a goal counts twice.
+- **Your stats:** every match ends with a full-time stat sheet, and career totals and your latest 40
+  matches are kept in a history.
 
 ### Controls
-Click or tap a piece, then where it goes (or the column to drop in).
+- On a computer: <kbd>A</kbd> <kbd>D</kbd> choose the rod and the mouse slides it. Hold and release
+  the left button to shoot, hold the right button to trap, <kbd>E</kbd> / <kbd>Q</kbd> to pass ahead
+  or back, <kbd>F</kbd> to lift the rod, <kbd>Enter</kbd> for the menu.
+- On phones (held sideways): a slider under your left thumb, buttons to change rod, and Kick, Trap
+  and Pass under your right.
 
 ### How it was made
-Both games are **server-authoritative**. The rules live in a dependency-free TypeScript module
-shared by the browser (to highlight legal moves) and the server (which checks every online move),
-so a modified client can't make an illegal move or cheat its way up the ratings. Chess generates
-pseudo-legal moves per piece on a 64-square board, then filters out any that leave your own king in
-check; castling, en passant, promotion, threefold repetition, the fifty-move rule and insufficient
-material are all handled. The move generator was verified with **perft** counts (the number of
-legal positions a few moves deep from known test positions).
+An original game for the site, on Canvas 2D. The table physics is one TypeScript module shared by
+the browser and the server, stepped at a fixed 60 Hz with four substeps: the ball has velocity and
+side spin that curves its path, rolls against friction, and trades spin for sideways speed when it
+hits walls, posts and feet. The computer players read the ball a reaction time late, and the four
+levels differ in how quickly and accurately they move, trap, aim and pass.
 
-Rooms live in the Node server's memory. Each player opens a **Server-Sent Events** stream for
-updates and sends moves as authenticated `POST`s; the server validates each one, runs the chess
-clock itself (so lag can't steal time), and pushes the new position to both players. Ranked games
-pair players from a matchmaking queue and update an Elo rating; a player who disconnects
-mid-game has a short grace period to come back before it counts as a loss.
+Online, the server is **authoritative**: players only send what their rods should do, and the server
+runs the match 60 steps a second and sends the table back 30 times a second over a **WebSocket**, so
+no browser decides a goal. Your own browser **predicts** your inputs so your rods answer at once, and
+eases in the server's corrections. If someone drops, a computer plays their rods and their seat is
+held for 45 seconds. The socket only opens for signed-in players on the site's own pages.
 
 <!-- /details -->
 
