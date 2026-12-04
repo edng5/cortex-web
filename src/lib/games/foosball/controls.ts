@@ -1,8 +1,8 @@
 // Rod Rage's controls: keyboard, mouse and touch turned into orders for your rods. You work one rod
-// at a time. On a computer A and D pick it, and the mouse does the rest: moving it slides the rod,
-// the left button shoots and the right button stops the ball. On a phone the slider and buttons do
-// the same, and the rod can also follow the ball by itself. Rods you aren't working guard by
-// themselves.
+// at a time. On a computer Q and E pick it, and the mouse slides it: the left button shoots and the
+// right button stops the ball. With the ball, A and D pass it back or ahead a row, and W and S pass
+// it up or down the rod. On a phone the slider and buttons do the same, and the rod can also follow
+// the ball by itself. Rods you aren't working guard by themselves.
 import { RODS, TICK, attackDir, type Team } from './constants';
 import { COCK, STRIKE, idleCmd, type Cmd, type Orders, type State } from './sim';
 
@@ -70,19 +70,30 @@ export class Pilot {
 	key(code: string, down: boolean, repeat = false): boolean {
 		if (down) this.held.add(code);
 		else this.held.delete(code);
-		const has = (...codes: string[]) => codes.some((c) => this.held.has(c));
-		this.up = has('KeyW', 'ArrowUp');
-		this.down = has('KeyS', 'ArrowDown');
+		// The arrows are the keyboard's way to slide (W and S pass).
+		this.up = this.held.has('ArrowUp');
+		this.down = this.held.has('ArrowDown');
 		if (down && (this.up || this.down)) this.source = 'keys';
 		const known = ['KeyW', 'KeyS', 'KeyA', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'ShiftLeft', 'ShiftRight', 'KeyJ', 'KeyE', 'KeyK', 'KeyQ', 'KeyL', 'KeyF', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
 		if (!known.includes(code)) return false;
 		if (!down || repeat) return true;
-		if (code == 'KeyA' || code == 'ArrowLeft') this.shift(-1);
-		else if (code == 'KeyD' || code == 'ArrowRight') this.shift(1);
-		else if (code == 'KeyE' || code == 'KeyK') this.pending = this.up ? -2 * this.sign : this.down ? 2 * this.sign : 1;
-		else if (code == 'KeyQ' || code == 'KeyL') this.pending = -1;
+		if (code == 'KeyQ' || code == 'ArrowLeft') this.shift(-1);
+		else if (code == 'KeyE' || code == 'ArrowRight') this.shift(1);
+		else if (code == 'KeyA') this.pending = -1;
+		else if (code == 'KeyD') this.pending = 1;
+		else if (code == 'KeyW') this.passAlong(-1);
+		else if (code == 'KeyS') this.passAlong(1);
+		else if (code == 'KeyK') {
+			if (this.up || this.down) this.passAlong(this.up ? -1 : 1);
+			else this.pending = 1;
+		} else if (code == 'KeyL') this.pending = -1;
 		else if (code.startsWith('Digit')) this.pick(this.rods[Number(code.slice(5)) - 1]);
 		return true;
+	}
+
+	/** A pass along the rod, up (-1) or down (1) as you see it. */
+	private passAlong(dir: number) {
+		this.pending = 2 * dir * this.sign;
 	}
 
 	mouseMove(y: number) {
@@ -100,7 +111,7 @@ export class Pilot {
 
 	/** Wheel: passes along the rod while it holds the ball, else picks the next rod. */
 	wheel(dir: number) {
-		if (this.holding(this.rod)) this.pending = 2 * Math.sign(dir) * this.sign;
+		if (this.holding(this.rod)) this.passAlong(Math.sign(dir));
 		else this.shift(dir < 0 ? 1 : -1);
 	}
 
@@ -123,7 +134,8 @@ export class Pilot {
 
 	/** Touch buttons: pass forwards (0), or along the rod up (-1) / down (1). */
 	touchPass(dir: number) {
-		this.pending = dir ? 2 * dir * this.sign : 1;
+		if (dir) this.passAlong(dir);
+		else this.pending = 1;
 	}
 
 	/** The phone's ◀ ▶ buttons pick a rod; while yours holds the ball, ◀ passes it back instead. */
@@ -198,8 +210,11 @@ export class Pilot {
 		c.t = has('ShiftLeft', 'ShiftRight', 'KeyJ') || !!(this.buttons & 2) || this.touchTrap;
 		c.l = has('KeyF');
 		c.al = this.options.autoLift;
-		c.a = this.pending;
-		this.pending = 0;
+		// (A pass asked for while the ball is still travelling along the rod waits for it to arrive.)
+		if (!s.balls.some((b) => b.hold?.rod == i && b.hold.from >= 0)) {
+			c.a = this.pending;
+			this.pending = 0;
+		}
 		const push = (this.down ? 1 : 0) - (this.up ? 1 : 0);
 		const want = this.source == 'mouse' ? clamp((this.mouseY - 0.5) * 2.35, -1, 1) : this.touchPos;
 		if (this.holding(i) && (c.k || s.rods[i].mode == COCK)) {

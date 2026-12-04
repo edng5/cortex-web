@@ -25,7 +25,7 @@
 	// ── Saved settings and record ──
 	const KEY = 'foosball-save';
 	interface Save {
-		/** Left unset until chosen: on for phones, off on a computer (where A and D choose). */
+		/** Left unset until chosen: on for phones, off on a computer (where Q and E choose). */
 		follow?: boolean;
 		autoLift: boolean;
 		/** Phones: how far zoomed in (an index into ZOOMS). */
@@ -421,7 +421,7 @@
 	const hint = () =>
 		touch
 			? 'Left thumb: slide · KICK: hold, let go · TRAP: catch\nPASS: tap or swipe · ◀ with the ball: pass back'
-			: 'A / D: pick a rod · Mouse: slide · Left click: hold, let go to shoot · Right click: stop · E / Q: pass · Enter: menu';
+			: 'Q / E: pick a rod · Mouse: slide · Left click: hold, let go to shoot · Right click: stop\nWith the ball: A / D pass back / ahead · W / S pass up / down the rod · Enter: menu';
 
 	function frame(ctx: CanvasRenderingContext2D, now: number) {
 		const dt = Math.max(0, Math.min(0.1, (now - last) / 1000));
@@ -858,12 +858,12 @@
 				{:else}
 				<h3>Mouse and keyboard (one rod at a time)</h3>
 				<dl>
-					<dt><kbd>A</kbd><kbd>D</kbd></dt><dd>choose which rod you control (also <kbd>1</kbd>–<kbd>4</kbd> or the mouse wheel)</dd>
-					<dt>Move the mouse</dt><dd>slide that rod up and down (<kbd>W</kbd><kbd>S</kbd> work too)</dd>
+					<dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>switch to the rod behind / ahead (also <kbd>1</kbd>–<kbd>4</kbd> or the mouse wheel)</dd>
+					<dt>Move the mouse</dt><dd>slide that rod up and down (<kbd>↑</kbd><kbd>↓</kbd> work too)</dd>
 					<dt>Left click</dt><dd>hold to charge, let go to shoot</dd>
 					<dt>Right click</dt><dd>stop the ball and control it</dd>
-					<dt><kbd>E</kbd> / <kbd>Q</kbd></dt><dd>pass to the row ahead / behind</dd>
-					<dt><kbd>W</kbd>/<kbd>S</kbd> + <kbd>E</kbd>, or wheel</dt><dd>pass along the same row</dd>
+					<dt><kbd>A</kbd><kbd>D</kbd></dt><dd>pass back / ahead to your next rod</dd>
+					<dt><kbd>W</kbd><kbd>S</kbd></dt><dd>pass up / down to the next player on the same rod (the wheel does too)</dd>
 					<dt><kbd>F</kbd></dt><dd>lift the rod so the ball goes under</dd>
 					<dt><kbd>Enter</kbd></dt><dd>menu / pause</dd>
 				</dl>
@@ -874,7 +874,7 @@
 				<h3>Technique</h3>
 				<ul>
 					<li><b>Control:</b> hold trap as the ball arrives and it sticks to your player. You have 6 seconds.</li>
-					<li><b>Aim:</b> with a trapped ball, keep charging and press up or down to angle the shot. Still pressing as you let go curls it.</li>
+					<li><b>Aim:</b> with a trapped ball, keep charging and {touch ? 'drag' : 'move the mouse'} up or down to angle the shot. Still moving as you let go curls it.</li>
 					<li><b>Defend:</b> a shot being wound up shows its angle as a dotted line (theirs in their colour), so get a figure across. They can see yours too.</li>
 					<li><b>Angles and spin:</b> strike a moving ball while sliding to send it off at an angle with spin on it.</li>
 					<li><b>Walls:</b> shots and passes bank off the walls and corner ramps, and spin changes the bounce.</li>
@@ -896,7 +896,7 @@
 			<div class="card">
 				<h2>Controls &amp; settings</h2>
 				{#if !touch}
-					<p class="state"><kbd>A</kbd><kbd>D</kbd> choose a rod · move the mouse to slide it · left click shoots · right click stops the ball</p>
+					<p class="state"><kbd>Q</kbd><kbd>E</kbd> choose a rod · move the mouse to slide it · left click shoots · right click stops the ball · <kbd>A</kbd><kbd>D</kbd> pass back / ahead · <kbd>W</kbd><kbd>S</kbd> pass up / down the rod</p>
 				{/if}
 				<label><input type="checkbox" checked={follows()} onchange={(e) => ((save.follow = e.currentTarget.checked), applyOptions())} /> Switch to the rod nearest the ball by itself</label>
 				<label><input type="checkbox" bind:checked={save.autoLift} onchange={applyOptions} /> Lift rods by themselves to let your own shots through</label>

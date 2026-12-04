@@ -358,9 +358,10 @@ against the computer or other players online.
   matches are kept in a history.
 
 ### Controls
-- On a computer: <kbd>A</kbd> <kbd>D</kbd> choose the rod and the mouse slides it. Hold and release
-  the left button to shoot, hold the right button to trap, <kbd>E</kbd> / <kbd>Q</kbd> to pass ahead
-  or back, <kbd>F</kbd> to lift the rod, <kbd>Enter</kbd> for the menu.
+- On a computer: <kbd>Q</kbd> <kbd>E</kbd> choose the rod and the mouse slides it. Hold and release
+  the left button to shoot, hold the right button to trap, <kbd>A</kbd> / <kbd>D</kbd> to pass back
+  or ahead, <kbd>W</kbd> / <kbd>S</kbd> to pass up or down the rod, <kbd>F</kbd> to lift the rod,
+  <kbd>Enter</kbd> for the menu.
 - On phones (held sideways): a slider under your left thumb, buttons to change rod, and Kick, Trap
   and Pass under your right.
 
