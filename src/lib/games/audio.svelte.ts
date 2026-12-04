@@ -21,6 +21,37 @@ interface Track {
 }
 
 const TRACKS: Record<string, Track> = {
+	// Rod Rage: a swaggering pub-league shuffle in D (menu), and a driving one for matches.
+	'foosball-menu': {
+		bpm: 108,
+		parts: [
+			{
+				voice: 'pluck',
+				level: 0.065,
+				notes:
+					'D4 . F#4 A4 . B4 A4 . F#4 . D4 . E4 F#4 . . ' +
+					'G4 . B4 D5 . E5 D5 . B4 . G4 . A4 B4 . . ' +
+					'D5 . C#5 B4 . A4 F#4 . G4 . B4 . A4 - - . ' +
+					'F#4 . E4 . D4 . A3 . D4 - - - . . . . '
+			},
+			{ voice: 'triangle', level: 0.085, notes: 'D2 . A2 . B2 . A2 . G2 . D3 . G2 . A2 . D2 . A2 . G2 . D3 . A2 . E3 . D2 . A2 . ' },
+			{ voice: 'bell', level: 0.018, notes: '. . . . . . . . . . . . . . . . . . . . . . . . . . . . A6 . F#6 . ' }
+		],
+		drums: 'k..hs..hk.khs..h'
+	},
+	'foosball-play': {
+		bpm: 138,
+		gain: 0.55,
+		parts: [
+			{ voice: 'triangle', level: 0.09, notes: 'E2 E2 . E2 G2 . E2 . A2 A2 . A2 B2 . G2 . E2 E2 . E2 G2 . E2 . C3 . B2 . A2 . B2 . ' },
+			{
+				voice: 'square',
+				level: 0.025,
+				notes: '. . B4 . . . B4 D5 . . C5 . . . B4 . . . B4 . . . B4 E5 . . D5 . B4 . A4 . ' + '. . . . . . . . . . . . . . . . E5 . G5 . E5 . D5 . B4 - - - . . . . '
+			}
+		],
+		drums: 'k.h.s.hkk.h.s.hh'
+	},
 	// Top Gun: an original, soaring 80s-style anthem in E minor (big pads, slow heroic lead).
 	'topgun-menu': {
 		bpm: 104,
@@ -849,6 +880,51 @@ const SOUNDS: Record<GameId | 'common', Record<string, Sound>> = {
 		splat: (a) => {
 			a._fx(0.18, 0.22, 'lowpass', 1400, 150);
 			a._tone('sine', 160, 50, 0.15, 0.12);
+		}
+	},
+	foosball: {
+		kick: (a) => {
+			a._tone('triangle', 240, 110, 0.07, 0.14);
+			a._fx(0.04, 0.09, 'bandpass', 1800, 900);
+		},
+		power: (a) => {
+			a._tone('triangle', 200, 55, 0.14, 0.22);
+			a._fx(0.12, 0.17, 'bandpass', 2400, 500);
+		},
+		fire: (a) => {
+			a._fx(0.45, 0.2, 'bandpass', 500, 2600);
+			a._tone('sawtooth', 160, 60, 0.3, 0.08);
+		},
+		super: (a) => {
+			a._fx(0.5, 0.24, 'lowpass', 3000, 120);
+			a._arp([64, 71, 76, 83], 0.04, 'square', 0.06, 0.14);
+		},
+		tap: (a) => a._tone('triangle', 330, 220, 0.04, 0.07),
+		wall: (a) => a._fx(0.05, 0.08, 'bandpass', 700, 350),
+		post: (a) => {
+			a._tone('triangle', 1480, 1420, 0.22, 0.09);
+			a._tone('sine', 2230, 2150, 0.18, 0.04);
+		},
+		trap: (a) => a._tone('sine', 420, 260, 0.07, 0.1),
+		perfect: (a) => a._arp([79, 86], 0.05, 'triangle', 0.09, 0.14),
+		pass: (a) => a._tone('sine', 380, 620, 0.08, 0.07),
+		goal: (a) => {
+			a._arp([60, 67, 72, 76, 79, 84], 0.07, 'square', 0.06, 0.2);
+			a._fx(1.2, 0.09, 'bandpass', 700, 1500, 0.05);
+		},
+		concede: (a) => {
+			a._arp([64, 60, 55, 48], 0.12, 'triangle', 0.09, 0.22);
+			a._fx(0.5, 0.08, 'lowpass', 900, 120);
+		},
+		skill: (a) => a._arp([76, 81, 85, 88], 0.05, 'square', 0.04, 0.12),
+		item: (a) => a._tone('sine', 700, 1300, 0.14, 0.07),
+		got: (a) => a._arp([72, 76, 79, 84], 0.045, 'square', 0.05, 0.12),
+		guard: (a) => a._tone('square', 140, 80, 0.12, 0.09),
+		drop: (a) => a._tone('sawtooth', 300, 150, 0.22, 0.05),
+		serve: (a) => a._arp([67, 79], 0.1, 'square', 0.05, 0.1),
+		start: (a) => {
+			a._tone('triangle', 2000, 2050, 0.12, 0.07);
+			a._tone('triangle', 2000, 2050, 0.3, 0.07, 0.16);
 		}
 	},
 	chess: {

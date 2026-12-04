@@ -336,9 +336,9 @@
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={releaseAll} />
 
 <section class="stage">
-	<div class="screen" class:ui={!!spec.ui} style="--w: {spec.w}; --h: {spec.h}; --accent: {spec.accent}">
+	<div class="screen" class:ui={!!spec.ui} class:wide={!!spec.ui && !!spec.touch.landscape} style="--w: {spec.w}; --h: {spec.h}; --accent: {spec.accent}">
 		{#if spec.ui}
-			{#if Ui}<Ui {active} onquit={() => onquit?.()} loggedIn={!!session.user} />{/if}
+			{#if Ui}<Ui active={playing} onquit={() => onquit?.()} loggedIn={!!session.user} />{/if}
 		{:else}
 		<canvas
 			bind:this={canvas}
@@ -452,6 +452,10 @@
 	@media (pointer: coarse) and (orientation: landscape) {
 		.stage {
 			--reserve: 16px;
+		}
+		/* A component game played sideways: the ✕ sits in a corner of it, so it gets the full height. */
+		.screen.ui.wide {
+			height: calc(100svh - 12px);
 		}
 	}
 	/* "Rotate your phone" for wide games held upright. */

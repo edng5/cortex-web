@@ -22,6 +22,8 @@ export const GAMES = {
 	checkup: { boards: [] as number[], max: 0 },
 	// Keyboard Karaoke keeps its song book (favourites, queue, best grades, lyric timings) in the account.
 	karaoke: { boards: [] as number[], max: 0 },
+	// Rod Rage: single player wins, one board per difficulty.
+	foosball: { boards: [1, 2, 3, 4], max: 100_000 },
 	// Online games: ratings are kept separately (ratings.ts); listed so their themes save to accounts.
 	chess: { boards: [] as number[], max: 0 },
 	fourrow: { boards: [] as number[], max: 0 }

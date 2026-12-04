@@ -21,7 +21,8 @@
 		chess: 'Setting up the board',
 		fourrow: 'Polishing the discs',
 		ispy: 'Hiding things',
-		checkup: 'Lacing up'
+		checkup: 'Lacing up',
+		foosball: 'Oiling the rods'
 	};
 </script>
 
@@ -72,6 +73,12 @@
 			<span class="cu-floor"></span>
 			<span class="cu-hoop"><span class="cu-board"></span><span class="cu-rim"></span><span class="cu-net"></span></span>
 			<span class="cu-ball"></span>
+		{:else if spec.id === 'foosball'}
+			{#each [18, 50, 82] as x, i (x)}
+				<span class="rr-rod" style="left: {x}%"></span>
+				<span class="rr-man" class:red={i % 2 == 1} style="left: {x}%; animation-delay: {i * -0.4}s"></span>
+			{/each}
+			<span class="rr-ball"></span>
 		{:else if spec.id === 'karaoke'}
 			<span class="kk-mic">🎤</span>
 			{#each [0, 1, 2, 3, 4, 5, 6] as i (i)}
@@ -83,7 +90,11 @@
 			<span class="ball"></span>
 		{/if}
 	</div>
-	<p class="title">{spec.title}</p>
+	{#if spec.id === 'foosball'}
+		<img class="rr-logo" src="/games/logos/foosball.svg" alt={spec.title} width="1050" height="276" />
+	{:else}
+		<p class="title">{spec.title}</p>
+	{/if}
 	<p class="line">{LINES[spec.id] ?? 'Loading'}<span class="dots"><span>.</span><span>.</span><span>.</span></span></p>
 </div>
 
@@ -662,6 +673,60 @@
 		clip-path: polygon(0 0, 100% 0, 80% 100%, 20% 100%);
 		animation: swish 2.4s infinite;
 	}
+	/* Rod Rage: players sliding on their rods, the ball pinging between them. */
+	.foosball {
+		background: radial-gradient(ellipse at 50% 40%, #123d24, #05150b 75%);
+	}
+	.foosball .scene {
+		background: repeating-linear-gradient(90deg, #5fc24d 0 34px, #55b244 34px 68px);
+		border: 6px solid #8b5a2b;
+	}
+	.rr-logo {
+		width: min(340px, 84%);
+		height: auto;
+	}
+	.rr-rod {
+		position: absolute;
+		top: 0;
+		bottom: 0;
+		width: 4px;
+		margin-left: -2px;
+		background: #e8ebf0;
+	}
+	.rr-man {
+		position: absolute;
+		width: 18px;
+		height: 24px;
+		margin-left: -9px;
+		border-radius: 4px;
+		background: #2f6fe0;
+		box-shadow: 0 6px 0 #1d48a0;
+		animation: rr-slide 1.2s ease-in-out infinite alternate;
+	}
+	.rr-man.red {
+		background: #e23b3b;
+		box-shadow: 0 6px 0 #9a1c1c;
+	}
+	@keyframes rr-slide {
+		from {
+			top: 8px;
+		}
+		to {
+			top: 80px;
+		}
+	}
+	.rr-ball {
+		position: absolute;
+		width: 12px;
+		height: 12px;
+		border-radius: 4px;
+		background: #fbf3dc;
+		box-shadow: 0 3px 0 #c9bd9c;
+		animation:
+			rallyX 1.3s linear infinite alternate,
+			rallyY 0.9s ease-in-out infinite alternate;
+	}
+
 	/* Keyboard Karaoke: an equalizer bouncing under a microphone. */
 	.kk-mic {
 		position: absolute;

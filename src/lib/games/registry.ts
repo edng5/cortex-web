@@ -3,7 +3,7 @@
 import type { Component } from 'svelte';
 import type { ArcadeGame } from './common';
 
-export type GameId = 'topgun' | 'fishy' | 'spaceinvaders' | 'frogger' | 'pong' | 'ispy' | 'blockdrop' | 'ifish' | 'chess' | 'fourrow' | 'checkup' | 'karaoke';
+export type GameId = 'topgun' | 'fishy' | 'spaceinvaders' | 'frogger' | 'pong' | 'ispy' | 'blockdrop' | 'ifish' | 'chess' | 'fourrow' | 'checkup' | 'karaoke' | 'foosball';
 
 /** What a component game (spec.ui) is given. */
 export interface GameUiProps {
@@ -47,6 +47,8 @@ export interface GameSpec {
 	accent: string;
 	/** Shown in a row under the list and preview in the games menu (instead of the list): 1 or 2. */
 	row?: 1 | 2;
+	/** Not on the games menu (still opens from its own link, or from elsewhere). */
+	hidden?: boolean;
 	/** Where the game keeps its progress in localStorage (synced to the player's account). */
 	saveKey: string;
 	/** Canvas size (the Java window's drawing area). */
@@ -69,8 +71,9 @@ export interface GameSpec {
 const MOUSE = { keys: ['Mouse'], label: 'menus' };
 
 /**
- * Board Room: Chess and Four in a Row share one place on the menu, with a switch between them in
- * the game window. (They stay two games underneath: their own saves, ratings, music and links.)
+ * Board Room: Chess and Four in a Row share a switch between them in the game window. (They stay
+ * two games underneath: their own saves, ratings, music and links. Off the menu, where Rod Rage
+ * took their place; their links still open them.)
  */
 export const BOARD_ROOM = {
 	title: 'Board Room',
@@ -269,6 +272,25 @@ export const GAMES: GameSpec[] = [
 		ui: async () => (await import('./fishstore/IFish.svelte')).default
 	},
 	{
+		id: 'foosball',
+		saveKey: 'foosball-save',
+		title: 'Rod Rage',
+		blurb: 'Arcade foosball: trap, pass, curl and bank your shots, grab power-ups and pull off skill shots. Beat the computer to 8, or play 1 v 1 and 2 v 2 online.',
+		icon: '/games/icons/foosball.png',
+		preview: '/games/previews/foosball.jpg',
+		tagline: 'Arcade foosball',
+		accent: '#f43f5e',
+		row: 1,
+		w: 960,
+		h: 640,
+		tickMs: 1000,
+		help: [],
+		touch: { landscape: true, buttons: [] },
+		boards: { 1: 'Easy', 2: 'Medium', 3: 'Hard', 4: 'Legend' },
+		// Picks its own soundtrack (menus, and a faster one in matches).
+		ui: async () => (await import('./foosball/Foosball.svelte')).default
+	},
+	{
 		id: 'chess',
 		saveKey: 'chess-save',
 		title: 'Chess',
@@ -278,6 +300,7 @@ export const GAMES: GameSpec[] = [
 		tagline: 'Online',
 		accent: '#e0b46b',
 		row: 1,
+		hidden: true,
 		w: 640,
 		h: 760,
 		tickMs: 1000,
@@ -297,6 +320,7 @@ export const GAMES: GameSpec[] = [
 		tagline: 'Online',
 		accent: '#facc15',
 		row: 1,
+		hidden: true,
 		w: 640,
 		h: 700,
 		tickMs: 1000,

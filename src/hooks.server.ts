@@ -2,6 +2,7 @@ import type { Handle } from '@sveltejs/kit';
 import { env } from '$env/dynamic/private';
 import crypto from 'node:crypto';
 import { SESSION_COOKIE, validateSession } from '$lib/server/auth';
+import { attachSockets } from '$lib/server/foosball/socket';
 
 /** Anonymous per-browser id: keeps visitors on the same network from sharing Cortex streams. */
 const VISITOR_COOKIE = 'cortex_vid';
@@ -11,6 +12,8 @@ const VISITOR_COOKIE = 'cortex_vid';
 for (const [k, v] of Object.entries(env)) if (process.env[k] === undefined && v !== undefined) process.env[k] = v;
 
 export const handle: Handle = async ({ event, resolve }) => {
+	// Online Rod Rage's WebSocket listens on the same web server as the site.
+	attachSockets(event.platform);
 	event.locals.user = null;
 	let vid = event.cookies.get(VISITOR_COOKIE);
 	if (!vid || !/^[\w-]{16,64}$/.test(vid)) {

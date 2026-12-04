@@ -4,18 +4,15 @@
   logo) where players log in for the leaderboards and online play, and choose the name shown. Used on the left of the E.Ngine Games node (desktop) and in the games pop-up.
 -->
 <script lang="ts">
-	import { GAMES, BOARD_ROOM, lastBoardGame, type GameId } from '$lib/games/registry';
+	import { GAMES, type GameId } from '$lib/games/registry';
 	import { session } from '$lib/session.svelte';
 	import MonthlyBoard from './MonthlyBoard.svelte';
 
 	let { onpick, onlogin }: { onpick: (id: GameId) => void; onlogin: () => void } = $props();
 
-	/** The menu's buttons: the games, with Chess and Four in a Row as one, Board Room. */
-	const TILES = GAMES.filter((g) => !BOARD_ROOM.games.includes(g.id) || g.id == BOARD_ROOM.games[0]).map((g) =>
-		g.id == BOARD_ROOM.games[0] ? { ...g, title: BOARD_ROOM.title, tagline: BOARD_ROOM.tagline, blurb: BOARD_ROOM.blurb, icon: BOARD_ROOM.icon, preview: BOARD_ROOM.preview } : g
-	);
-	/** Open a game (Board Room: the one played last). */
-	const open = (id: GameId) => onpick(BOARD_ROOM.games.includes(id) ? lastBoardGame() : id);
+	/** The menu's buttons. */
+	const TILES = GAMES.filter((g) => !g.hidden);
+	const open = (id: GameId) => onpick(id);
 
 	/** The game previewed (pointed at or focused). */
 	let shown = $state<GameId>(TILES[0].id);
