@@ -16,41 +16,89 @@ interface Track {
 	/** Soundtrack loudness (menus 1; gameplay quieter, so the sound effects stay clear). */
 	gain?: number;
 	parts: { voice: Voice; level: number; notes: string; detune?: number }[];
-	/** Drums, one character per step: k kick, s snare, h hat, . nothing. */
+	/** Drums, one character per step: k kick, s snare, B kick and snare together, h hat, . nothing. */
 	drums?: string;
 }
 
 const TRACKS: Record<string, Track> = {
-	// Rod Rage: a swaggering pub-league shuffle in D (menu), and a driving one for matches.
+	// Rod Rage: a bouncing party tune in D (menu): octave bass, off-beat chords and a sing-along hook.
+	// Eight bars of backing under a sixteen-bar tune.
 	'foosball-menu': {
-		bpm: 108,
+		bpm: 132,
+		gain: 0.85,
 		parts: [
 			{
 				voice: 'pluck',
 				level: 0.065,
 				notes:
-					'D4 . F#4 A4 . B4 A4 . F#4 . D4 . E4 F#4 . . ' +
-					'G4 . B4 D5 . E5 D5 . B4 . G4 . A4 B4 . . ' +
-					'D5 . C#5 B4 . A4 F#4 . G4 . B4 . A4 - - . ' +
-					'F#4 . E4 . D4 . A3 . D4 - - - . . . . '
+					'D5 . F#5 A5 . F#5 A5 . E5 . A5 C#6 . B5 A5 . B5 . F#5 D5 . F#5 B5 . D6 . B5 G5 . A5 . . ' +
+					'D5 . F#5 A5 . F#5 A5 . E5 . A5 C#6 . E6 . . D6 . B5 G5 C#6 . A5 E5 D6 . . . . . . . ' +
+					'F#5 F#5 . F#5 A5 . F#5 D5 E5 E5 . E5 A5 . E5 C#5 D5 D5 . D5 F#5 . D5 B4 B4 D5 G5 B5 . A5 . . ' +
+					'F#5 F#5 . F#5 A5 . B5 D6 C#6 . B5 A5 . E5 A5 . G5 B5 D6 . A5 C#6 E6 . D6 . A5 . D6 . . . '
 			},
-			{ voice: 'triangle', level: 0.085, notes: 'D2 . A2 . B2 . A2 . G2 . D3 . G2 . A2 . D2 . A2 . G2 . D3 . A2 . E3 . D2 . A2 . ' },
-			{ voice: 'bell', level: 0.018, notes: '. . . . . . . . . . . . . . . . . . . . . . . . . . . . A6 . F#6 . ' }
-		],
-		drums: 'k..hs..hk.khs..h'
-	},
-	'foosball-play': {
-		bpm: 138,
-		gain: 0.55,
-		parts: [
-			{ voice: 'triangle', level: 0.09, notes: 'E2 E2 . E2 G2 . E2 . A2 A2 . A2 B2 . G2 . E2 E2 . E2 G2 . E2 . C3 . B2 . A2 . B2 . ' },
+			{
+				voice: 'triangle',
+				level: 0.095,
+				notes:
+					'D2 D3 . D3 D2 D3 A2 D3 A2 A3 . A3 A2 A3 E3 A3 B2 B3 . B3 B2 B3 F#3 B3 G2 G3 . G3 G2 G3 D3 G3 ' +
+					'D2 D3 . D3 D2 D3 A2 D3 A2 A3 . A3 A2 A3 E3 A3 G2 G3 . G3 A2 A3 . A3 D2 D3 A2 D3 D2 A2 B2 C#3 '
+			},
 			{
 				voice: 'square',
-				level: 0.025,
-				notes: '. . B4 . . . B4 D5 . . C5 . . . B4 . . . B4 . . . B4 E5 . . D5 . B4 . A4 . ' + '. . . . . . . . . . . . . . . . E5 . G5 . E5 . D5 . B4 - - - . . . . '
-			}
+				level: 0.014,
+				notes:
+					'. A4 . A4 . A4 . A4 . A4 . A4 . A4 . A4 . F#4 . F#4 . F#4 . F#4 . G4 . G4 . G4 . G4 ' +
+					'. A4 . A4 . A4 . A4 . A4 . A4 . A4 . A4 . G4 . G4 . A4 . A4 . A4 . A4 . A4 . . '
+			},
+			{
+				voice: 'square',
+				level: 0.014,
+				notes:
+					'. F#4 . F#4 . F#4 . F#4 . E4 . E4 . E4 . E4 . D4 . D4 . D4 . D4 . D4 . D4 . D4 . D4 ' +
+					'. F#4 . F#4 . F#4 . F#4 . E4 . E4 . E4 . E4 . D4 . D4 . E4 . E4 . F#4 . F#4 . F#4 . . '
+			},
+			{ voice: 'bell', level: 0.016, notes: '. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . F#6 A6 ' + '. . . . . . . . . . . . . . . . . . . . . . . . . . D6 F#6 A6 . . . ' }
 		],
-		drums: 'k.h.s.hkk.h.s.hh'
+		drums: 'khBhkhBhkhBhkhBkkhBhkhBhkhBhkBsB'
+	},
+	// Rod Rage in a match: quicker, up in E, the bass pumping under a charging stadium tune.
+	'foosball-play': {
+		bpm: 152,
+		gain: 0.5,
+		parts: [
+			{
+				voice: 'square',
+				level: 0.026,
+				notes:
+					'E5 - B4 E5 G#5 - E5 . B5 - G#5 E5 F#5 G#5 . . A5 - E5 A5 C#6 - A5 . E6 - C#6 A5 B5 C#6 . . ' +
+					'C#6 . C#6 B5 G#5 . E5 . A5 . A5 G#5 E5 . C#5 . B4 D#5 F#5 B5 - F#5 B5 . D#6 - - - . . . . ' +
+					'E5 G#5 B5 . E5 G#5 B5 . E6 - D#6 B5 . G#5 B5 . A4 C#5 E5 . A4 C#5 E5 . A5 - G#5 E5 . C#5 E5 . ' +
+					'C#5 E5 G#5 C#6 - G#5 E5 . E5 A5 C#6 E6 - C#6 A5 . B5 . B5 . D#6 . D#6 . E6 - D#6 - B5 . . . '
+			},
+			{
+				voice: 'triangle',
+				level: 0.095,
+				notes:
+					'E2 E2 E3 E2 E2 E3 E2 E3 E2 E2 E3 E2 G#2 E3 B2 E3 A2 A2 A3 A2 A2 A3 A2 A3 A2 A2 A3 A2 C#3 A3 E3 A3 ' +
+					'C#3 C#3 C#4 C#3 C#3 C#4 C#3 C#4 A2 A2 A3 A2 A2 A3 A2 A3 B2 B2 B3 B2 B2 B3 B2 B3 B2 B2 B3 B2 B2 C#3 D#3 F#3 '
+			},
+			{
+				voice: 'square',
+				level: 0.012,
+				notes:
+					'. B4 . B4 . B4 . B4 . B4 . B4 . B4 B4 . . C#5 . C#5 . C#5 . C#5 . C#5 . C#5 . C#5 C#5 . ' +
+					'. G#4 . G#4 . G#4 . G#4 . C#5 . C#5 . C#5 . C#5 . F#4 . F#4 . F#4 . F#4 F#4 . F#4 . F#4 F#4 F#4 F#4 '
+			},
+			{
+				voice: 'square',
+				level: 0.012,
+				notes:
+					'. G#4 . G#4 . G#4 . G#4 . G#4 . G#4 . G#4 G#4 . . A4 . A4 . A4 . A4 . A4 . A4 . A4 A4 . ' +
+					'. E4 . E4 . E4 . E4 . A4 . A4 . A4 . A4 . D#4 . D#4 . D#4 . D#4 D#4 . D#4 . D#4 D#4 D#4 D#4 '
+			},
+			{ voice: 'bell', level: 0.015, notes: '. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . E6 A6 ' + '. . . . . . . . . . . . . . . . . . . . . . . . . . . . F#6 B6 . . ' }
+		],
+		drums: 'khBhkhBhkhBhkkBhkhBhkhBhkhBhBsBB'
 	},
 	// Top Gun: an original, soaring 80s-style anthem in E minor (big pads, slow heroic lead).
 	'topgun-menu': {
@@ -577,9 +625,9 @@ class GameAudio {
 			});
 			if (tr.drums) {
 				const d = tr.drums[this.step % tr.drums.length];
-				if (d === 'k') this.kick(t);
-				else if (d === 's') this.snare(t);
-				else if (d === 'h') this.hat(t);
+				if (d === 'k' || d === 'B') this.kick(t);
+				if (d === 's' || d === 'B') this.snare(t);
+				if (d === 'h') this.hat(t);
 			}
 			this.nextStep += dur;
 			this.step++;
@@ -665,6 +713,8 @@ class GameAudio {
 		filter.frequency.setValueAtTime(f0, t);
 		filter.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
 		const g = ctx.createGain();
+		// Silent until its start: a new gain is at full, and a sample could slip through as a click.
+		g.gain.value = 0;
 		g.gain.setValueAtTime(level, t);
 		g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
 		src.connect(filter).connect(g).connect(dest);
