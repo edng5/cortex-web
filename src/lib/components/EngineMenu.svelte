@@ -109,7 +109,13 @@
 			{#key preview.id}
 				<img src={preview.preview} alt="{preview.title} gameplay" width="480" height="360" />
 			{/key}
-			<p class="blurb"><strong>{preview.title}.</strong> {preview.blurb}</p>
+			<!-- Every game's description shares one spot, only the previewed one showing: the spot is
+			     as tall as the longest, so pointing at another game never moves the menu. -->
+			<div class="blurbs">
+				{#each TILES as g (g.id)}
+					<p class="blurb" class:shown={g.id === shown}><strong>{g.title}.</strong> {g.blurb}</p>
+				{/each}
+			</div>
 			<button class="play" onclick={() => open(preview.id)}>Play {preview.title}</button>
 		</div>
 		{#each [1, 2] as r (r)}
@@ -385,11 +391,19 @@
 		background: #000;
 		animation: fade 0.2s ease-out;
 	}
+	.blurbs {
+		display: grid;
+	}
 	.preview .blurb {
+		grid-area: 1 / 1;
+		visibility: hidden;
 		margin: 0;
 		font-size: 0.8rem;
 		line-height: 1.4;
 		color: var(--muted, #94a3b8);
+	}
+	.preview .blurb.shown {
+		visibility: visible;
 	}
 	.preview .blurb strong {
 		color: var(--accent);
