@@ -136,6 +136,9 @@ export interface Ball {
 	sup: boolean;
 	/** Seconds nearly still. */
 	idle: number;
+	/** Who has got in the way of the last strike: the first outfield rod (-1: none), and the goalie. */
+	stop: number;
+	kept: boolean;
 }
 
 export interface Effects {
@@ -163,6 +166,30 @@ export interface Stats {
 	passes: number;
 	traps: number;
 }
+/** The finer points of a team's match, for the record book (kept only where the match is run). */
+export interface Tally {
+	/** Goals scored from each of its rods: goalie, defence, midfield, attack. */
+	rods: [number, number, number, number];
+	/** Own goals. */
+	own: number;
+	/** Goals into a golden corner (each worth two on the board). */
+	gold: number;
+	/** Shots coming at its goal that the goalie stopped, and that its other rods did. */
+	saves: number;
+	blocks: number;
+	perfect: number;
+	/** Power-ups picked up. */
+	items: number;
+	/** Longest run of passes. */
+	chain: number;
+	/** Hardest strike (table units a second). */
+	top: number;
+	/** Seconds the ball was theirs (the last to touch it). */
+	hold: number;
+	/** Skill shots made, by name. */
+	skills: Record<string, number>;
+}
+export const emptyTally = (): Tally => ({ rods: [0, 0, 0, 0], own: 0, gold: 0, saves: 0, blocks: 0, perfect: 0, items: 0, chain: 0, top: 0, hold: 0, skills: {} });
 
 export interface State {
 	n: number;
@@ -180,6 +207,8 @@ export interface State {
 	/** Skill points. */
 	pts: [number, number];
 	stats: [Stats, Stats];
+	/** (Online, only the final table carries it.) */
+	tally?: [Tally, Tally];
 	nextItem: number;
 	/** Golden corners: which half of each team's goal counts double (-1 far, 1 near). */
 	gold: { h: [number, number]; t: number } | null;
@@ -250,7 +279,9 @@ const newBall = (s: State, x: number, y: number, vx: number, vy: number): Ball =
 	chain: 0,
 	fire: false,
 	sup: false,
-	idle: 0
+	idle: 0,
+	stop: -1,
+	kept: false
 });
 
 /** A new ball through the serving hole in a side wall, rolling to the serving team's midfield. */
@@ -282,6 +313,7 @@ export function createState(opts: { goals?: number; arcade?: boolean; seed?: num
 			{ shots: 0, passes: 0, traps: 0 },
 			{ shots: 0, passes: 0, traps: 0 }
 		],
+		tally: [emptyTally(), emptyTally()],
 		nextItem: 6,
 		gold: null,
 		nextGold: 18,
@@ -364,6 +396,9 @@ function struck(s: State, b: Ball, rod: number, speed: number, fire: boolean, su
 	b.fire = fire;
 	b.sup = sup;
 	b.idle = 0;
+	b.stop = -1;
+	b.kept = false;
+	if (s.tally) s.tally[team].top = Math.max(s.tally[team].top, speed);
 	if (fire) s.fx[team].fire = 0;
 	if (sup) s.hype[team] = 0;
 	s.stats[team].shots++;
@@ -371,6 +406,17 @@ function struck(s: State, b: Ball, rod: number, speed: number, fire: boolean, su
 }
 
 const hype = (s: State, team: number, n: number) => (s.hype[team] = Math.min(100, s.hype[team] + n));
+function noteSkill(s: State, team: number, name: string) {
+	const t = s.tally?.[team];
+	if (t) t.skills[name] = (t.skills[name] ?? 0) + 1;
+}
+function notePass(s: State, team: number, b: Ball) {
+	b.chain++;
+	b.stop = -1;
+	b.kept = false;
+	s.stats[team].passes++;
+	if (s.tally) s.tally[team].chain = Math.max(s.tally[team].chain, b.chain);
+}
 
 /** The strike let go on a trapped ball: straight where it's aimed. */
 function heldShot(s: State, i: number, b: Ball, out: Ev[]) {
@@ -420,8 +466,7 @@ function pass(s: State, i: number, b: Ball, a: number, out: Ev[]) {
 			b.pass = { rod: i, man: h.man, t: 1.4 };
 			b.kick = -1;
 		}
-		b.chain++;
-		s.stats[d.team].passes++;
+		notePass(s, d.team, b);
 		hype(s, d.team, 3);
 		out.push({ e: 'pass', rod: i, along: true });
 		return;
@@ -458,8 +503,7 @@ function pass(s: State, i: number, b: Ball, a: number, out: Ev[]) {
 	b.pass = { rod: j, man, t: n / speed + 0.55 };
 	b.touch = i;
 	b.kick = -1;
-	b.chain++;
-	s.stats[d.team].passes++;
+	notePass(s, d.team, b);
 	hype(s, d.team, 5);
 	out.push({ e: 'pass', rod: i, along: false });
 }
@@ -581,6 +625,16 @@ function footHit(s: State, b: Ball, i: number, man: number, cx: number, my: numb
 	const ry = b.vy - r.v;
 	const un = rx * nx + ry * ny;
 	if (un >= 0) return;
+	// A strike of theirs still coming at your goal: a block the first time, a save if it's the goalie.
+	if (b.kick >= 0 && RODS[b.kick].team != d.team && b.vx * dir < -250) {
+		if (d.role == 'gk') {
+			if (!b.kept && s.tally) s.tally[d.team].saves++;
+			b.kept = true;
+		} else if (b.stop < 0) {
+			b.stop = i;
+			if (s.tally) s.tally[d.team].blocks++;
+		}
+	}
 	const striking = r.mode == STRIKE;
 	const last = b.touch >= 0 ? RODS[b.touch].team : -1;
 	const unstoppable = (b.fire || b.sup) && last != d.team;
@@ -599,8 +653,10 @@ function footHit(s: State, b: Ball, i: number, man: number, cx: number, my: numb
 			s.stats[d.team].traps++;
 			const perfect = sharp && speed > 820;
 			hype(s, d.team, perfect ? 10 : 3);
+			if (perfect && s.tally) s.tally[d.team].perfect++;
 			out.push({ e: 'trap', x: b.x, y: b.y, rod: i, perfect });
 			if (perfect && auth) {
+				noteSkill(s, d.team, 'PERFECT TRAP');
 				s.pts[d.team] += 100;
 				out.push({ e: 'skill', team: d.team, name: 'PERFECT TRAP', pts: 100 });
 			}
@@ -649,6 +705,15 @@ function goal(s: State, b: Ball, team: Team, out: Ev[]) {
 	const gold = !own && !!s.gold && s.gold.h[against] == half;
 	s.score[team] += gold ? 2 : 1;
 	out.push({ e: 'goal', team, own, gold, x: b.x, y: b.y });
+	if (s.tally) {
+		// It went in after all: those touches on the way weren't a save or a block.
+		if (b.kept) s.tally[against].saves--;
+		if (b.stop >= 0 && RODS[b.stop].team == against) s.tally[against].blocks--;
+		const by = b.kick >= 0 ? b.kick : b.touch;
+		if (own) s.tally[against].own++;
+		else if (by >= 0 && RODS[by].team == team) s.tally[team].rods[TEAM_RODS[team].indexOf(by)]++;
+		if (gold) s.tally[team].gold++;
+	}
 	if (!own && b.kick >= 0 && RODS[b.kick].team == team) {
 		const speed = Math.hypot(b.vx, b.vy);
 		const role = RODS[b.kick].role;
@@ -664,6 +729,7 @@ function goal(s: State, b: Ball, team: Team, out: Ev[]) {
 		if (b.sup) got.push(['SUPER SHOT', 300]);
 		if (gold) got.push(['GOLDEN CORNER ×2', 750]);
 		for (const [name, pts] of got) {
+			noteSkill(s, team, name);
 			s.pts[team] += pts;
 			hype(s, team, 12);
 			out.push({ e: 'skill', team, name, pts });
@@ -684,6 +750,7 @@ function goal(s: State, b: Ball, team: Team, out: Ev[]) {
 
 function collect(s: State, team: Team, item: Item, b: Ball, out: Ev[]) {
 	s.items = s.items.filter((o) => o !== item);
+	if (s.tally) s.tally[team].items++;
 	const secs = ITEMS[item.kind].secs;
 	const mine = s.fx[team];
 	const theirs = s.fx[1 - team];
@@ -993,6 +1060,7 @@ export function step(s: State, orders: Orders, guard: [number, number], auth: bo
 			for (const b of [...s.balls]) if (s.balls.includes(b)) stepBall(s, b, h, k / SUBSTEPS, from, auth, out);
 			if (s.balls.length > 1) collideBalls(s);
 		}
+		if (s.tally) for (const b of s.balls) if (b.touch >= 0) s.tally[RODS[b.touch].team].hold += TICK;
 	}
 	if (auth && s.arcade) arcade(s, out);
 }

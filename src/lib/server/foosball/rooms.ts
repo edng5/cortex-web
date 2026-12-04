@@ -96,7 +96,8 @@ const rounded = (_: string, v: unknown) => (typeof v == 'number' && !Number.isIn
 /** The table, and what's happened since the last one, to everyone in the room. */
 function flush(room: Room) {
 	if (!room.state) return;
-	const table = JSON.stringify(room.state, rounded);
+	// (The record book's tally only goes out with the final table: no need 30 times a second.)
+	const table = JSON.stringify(room.state.phase == 'over' ? room.state : { ...room.state, tally: undefined }, rounded);
 	const events = JSON.stringify(room.events, rounded);
 	room.events = [];
 	for (const m of room.members) {

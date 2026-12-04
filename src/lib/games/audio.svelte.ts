@@ -18,6 +18,8 @@ interface Track {
 	parts: { voice: Voice; level: number; notes: string; detune?: number }[];
 	/** Drums, one character per step: k kick, s snare, B kick and snare together, h hat, . nothing. */
 	drums?: string;
+	/** Played once through (a jingle), after which this soundtrack takes over. */
+	then?: string;
 }
 
 const TRACKS: Record<string, Track> = {
@@ -99,6 +101,49 @@ const TRACKS: Record<string, Track> = {
 			{ voice: 'bell', level: 0.015, notes: '. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . E6 A6 ' + '. . . . . . . . . . . . . . . . . . . . . . . . . . . . F#6 B6 . . ' }
 		],
 		drums: 'khBhkhBhkhBhkkBhkhBhkhBhkhBhBsBB'
+	},
+	// Rod Rage, match won: a fanfare and a lap of honour in D, then back to the menu tune.
+	'foosball-win': {
+		bpm: 132,
+		gain: 0.85,
+		then: 'foosball-menu',
+		parts: [
+			{
+				voice: 'square',
+				level: 0.032,
+				notes:
+					'D5 . D5 D5 A5 - - - F#5 . F#5 F#5 D6 - - - B5 - A5 G5 A5 - B5 C#6 D6 - - - - - . . ' +
+					'A5 . F#5 A5 D6 . A5 . B5 . G5 B5 E6 . B5 . C#6 . A5 C#6 E6 - C#6 . D6 - - - - - . . '
+			},
+			{
+				voice: 'square',
+				level: 0.018,
+				notes:
+					'A4 . A4 A4 F#5 - - - D5 . D5 D5 A5 - - - G5 - F#5 E5 F#5 - G5 A5 F#5 - - - - - . . ' +
+					'F#5 . D5 F#5 A5 . F#5 . G5 . E5 G5 B5 . G5 . A5 . E5 A5 C#6 - A5 . F#5 - - - - - . . '
+			},
+			{
+				voice: 'triangle',
+				level: 0.1,
+				notes:
+					'D2 . D2 D2 D3 - - - D2 . D2 D2 D3 - - - G2 - G2 G2 A2 - A2 A2 D2 - D3 - D2 . A2 C#3 ' +
+					'D2 D3 D2 D3 D2 D3 D2 D3 G2 G3 G2 G3 E2 E3 E2 E3 A2 A3 A2 A3 A2 A3 A2 A3 D2 - - - D3 - . . '
+			},
+			{ voice: 'bell', level: 0.018, notes: '. . . . . . . . . . . . . . . . . . . . . . . . D6 F#6 A6 D7 . . . . . . . . . . . . . . . . . . . . . . . . . . . . F#6 A6 D7 . . . . . ' }
+		],
+		drums: 'k.kkB...k.kkB...khBhkhBBB...sssskhBhkhBhkhBhkhBhkhBhkhBsB...B...'
+	},
+	// Rod Rage, match lost: a slow slide down in D minor with a hopeful last bar ("go again").
+	'foosball-lose': {
+		bpm: 96,
+		gain: 0.85,
+		then: 'foosball-menu',
+		parts: [
+			{ voice: 'square', level: 0.028, notes: 'A5 - - F5 E5 - D5 - Bb5 - - G5 F5 - D5 - G5 - F5 - E5 - C#5 - D5 - - - - - . . F#5 . A5 . D6 - - - ' },
+			{ voice: 'sawtooth', level: 0.016, notes: 'F4 - - - - - - - G4 - - - - - - - D4 - - - E4 - - - F4 - - - - - . . F#4 - - - A4 - - - ' },
+			{ voice: 'triangle', level: 0.095, notes: 'D3 - - - A2 - - - G2 - - - D3 - - - G2 - - - A2 - - - D3 - - - D2 - - - D2 - A2 - D3 - - - ' }
+		],
+		drums: 'k...s...k...s...k...s.s.k.......h.h.ssBB'
 	},
 	// Top Gun: an original, soaring 80s-style anthem in E minor (big pads, slow heroic lead).
 	'topgun-menu': {
@@ -519,7 +564,9 @@ class GameAudio {
 	private out: GainNode | null = null;
 	private musicBus: GainNode | null = null;
 	private noiseBuf: AudioBuffer | null = null;
+	/** The soundtrack asked for, and the one sounding (not the same once a jingle has handed over). */
 	private track: string | null = null;
+	private playing: string | null = null;
 	private step = 0;
 	private nextStep = 0;
 	private timer: ReturnType<typeof setInterval> | null = null;
@@ -589,19 +636,27 @@ class GameAudio {
 		if (!id) {
 			// Fade out; notes already scheduled ring out under the fade.
 			this.musicBus.gain.linearRampToValueAtTime(0, now + 0.4);
-			this.track = null;
+			this.track = this.playing = null;
 			if (this.timer) clearInterval(this.timer);
 			this.timer = null;
 			return;
 		}
 		if (!TRACKS[id]) return;
 		this.track = id;
-		if (!this.parsed.has(id)) this.parsed.set(id, TRACKS[id].parts.map((p) => parse(p.notes)));
-		this.step = 0;
-		this.nextStep = now + 0.1;
-		this.musicBus.gain.linearRampToValueAtTime(TRACKS[id].gain ?? 1, now + 0.8);
+		// A jingle comes straight in after a breath (room for a whistle); other tunes fade in.
+		const jingle = !!TRACKS[id].then;
+		this.cue(id, now + (jingle ? 0.5 : 0.1));
+		this.musicBus.gain.linearRampToValueAtTime(TRACKS[id].gain ?? 1, now + (jingle ? 0.2 : 0.8));
 		if (!this.timer) this.timer = setInterval(() => this.schedule(), 100);
 		this.schedule();
+	}
+
+	/** Start sequencing a soundtrack from its beginning. */
+	private cue(id: string, at: number) {
+		this.playing = id;
+		if (!this.parsed.has(id)) this.parsed.set(id, TRACKS[id].parts.map((p) => parse(p.notes)));
+		this.step = 0;
+		this.nextStep = at;
 	}
 
 	/** Stop the soundtrack if it's this game's (the game was hidden). */
@@ -611,12 +666,17 @@ class GameAudio {
 
 	private schedule() {
 		const ctx = this.ctx;
-		const id = this.track;
-		if (!ctx || !id || ctx.state !== 'running') return;
-		const tr = TRACKS[id];
-		const parts = this.parsed.get(id)!;
-		const dur = 60 / tr.bpm / 2;
+		if (!ctx || !this.playing || ctx.state !== 'running') return;
 		while (this.nextStep < ctx.currentTime + 0.25) {
+			let tr = TRACKS[this.playing];
+			let parts = this.parsed.get(this.playing)!;
+			if (tr.then && this.step >= Math.max(...parts.map((p) => p.length))) {
+				this.cue(tr.then, this.nextStep);
+				tr = TRACKS[this.playing];
+				parts = this.parsed.get(this.playing)!;
+				this.musicBus!.gain.setTargetAtTime(tr.gain ?? 1, this.nextStep, 0.15);
+			}
+			const dur = 60 / tr.bpm / 2;
 			const t = this.nextStep;
 			tr.parts.forEach((p, i) => {
 				const steps = parts[i];
@@ -975,6 +1035,12 @@ const SOUNDS: Record<GameId | 'common', Record<string, Sound>> = {
 		start: (a) => {
 			a._tone('triangle', 2000, 2050, 0.12, 0.07);
 			a._tone('triangle', 2000, 2050, 0.3, 0.07, 0.16);
+		},
+		// Full time: two short blasts and a long one.
+		full: (a) => {
+			a._tone('triangle', 2000, 2050, 0.1, 0.07);
+			a._tone('triangle', 2000, 2050, 0.1, 0.07, 0.15);
+			a._tone('triangle', 2050, 1980, 0.5, 0.07, 0.3);
 		}
 	},
 	chess: {

@@ -13,9 +13,12 @@
 	import { FH, ITEMS, ITEM_KINDS, TEAM_NAME, WIN_GOALS, type Team } from './constants';
 	import type { Options } from './controls';
 	import { LocalMatch, OnlineMatch, type Match, type OnlineStatus } from './match';
+	import MatchStats from './MatchStats.svelte';
 	import { GOAL_CHOICES, seatName, seatTeam, type ClientMessage, type Mode, type RoomInfo } from './protocol';
 	import { CH, CW, OY, Painter } from './render';
 	import type { Ev, State } from './sim';
+	import Stats from './Stats.svelte';
+	import { addMatch, clock, emptyBook, matchRecord, type Book, type MatchRecord } from './stats';
 
 	let { active, onquit, loggedIn }: GameUiProps = $props();
 
@@ -30,9 +33,11 @@
 		wins: number[];
 		best: number[];
 		games: number;
+		/** Match history and career totals. */
+		book: Book;
 		savedAt: number;
 	}
-	let save = $state<Save>(loadSave<Save>(KEY, { autoLift: true, arcade: true, difficulty: 1, wins: [0, 0, 0, 0], best: [0, 0, 0, 0], games: 0, savedAt: 0 }));
+	let save = $state<Save>(loadSave<Save>(KEY, { autoLift: true, arcade: true, difficulty: 1, wins: [0, 0, 0, 0], best: [0, 0, 0, 0], games: 0, book: emptyBook(), savedAt: 0 }));
 	function keep() {
 		save.savedAt = Date.now();
 		writeSave(KEY, $state.snapshot(save));
@@ -41,7 +46,7 @@
 	const options = (): Options => ({ follow: follows(), autoLift: save.autoLift });
 
 	// ── What's on screen ──
-	type View = 'menu' | 'solo' | 'online' | 'lobby' | 'match';
+	type View = 'menu' | 'solo' | 'online' | 'lobby' | 'match' | 'stats';
 	let view = $state<View>('menu');
 	/** A panel over the view; 'menu' is the in-match menu (single player: paused). */
 	let panel = $state<null | 'menu' | 'help' | 'settings'>(null);
@@ -61,15 +66,16 @@
 		winner: number;
 		score: [number, number];
 		mine: Team;
-		pts: number;
-		shots: number;
-		passes: number;
-		traps: number;
 		total: number;
 		best: boolean;
+		rec: MatchRecord;
 	}
 	let ended = $state<Ending | null>(null);
+	/** The final whistle has gone: whether you won, for the music. */
+	let verdict = $state<null | 'win' | 'lose'>(null);
 	let overFor = 0;
+	/** Who sat where while the online match was on (a seat left early is taken over by a computer). */
+	let seated: string[] = [];
 
 	// ── Online ──
 	let room = $state.raw<RoomInfo | null>(null);
@@ -107,6 +113,8 @@
 		const before = room;
 		const next = from.room;
 		room = next;
+		if (next?.phase == 'play') seated = next.seats.map((seat) => seat?.name ?? '');
+		else if (next?.phase == 'lobby' || next?.code != before?.code) seated = [];
 		if (next?.phase == 'lobby') {
 			if (view != 'lobby') {
 				view = 'lobby';
@@ -180,6 +188,7 @@
 		view = 'match';
 		panel = null;
 		ended = null;
+		verdict = null;
 		overFor = 0;
 		painter.clear();
 		(document.activeElement as HTMLElement | null)?.blur?.();
@@ -199,13 +208,14 @@
 		isOnline = false;
 		panel = null;
 		ended = null;
+		verdict = null;
 		view = 'menu';
 		painter.clear();
 	}
 
 	const BASE = [1000, 2000, 3500, 5000];
-	/** A finished single player match: the record, and the leaderboard score for a win. */
-	function record(s: State): { total: number; best: boolean } {
+	/** A finished single player match: your wins and best scores, and the leaderboard score for a win. */
+	function reward(s: State): { total: number; best: boolean } {
 		const won = s.winner == 0;
 		const total = won ? BASE[level] + 200 * Math.max(0, s.goals - s.score[1]) + s.pts[0] : 0;
 		let best = false;
@@ -217,7 +227,6 @@
 				best = true;
 			}
 		}
-		keep();
 		if (won && loggedIn) void submit(level + 1, total);
 		return { total, best };
 	}
@@ -228,19 +237,43 @@
 			/* offline: the score still counts in this browser */
 		}
 	}
-	/** The match is over: a moment for the last goal, then the result. */
+	/** The finished match as the record book wants it. */
+	function writeUp(s: State, team: Team): MatchRecord {
+		const at = Date.now();
+		const r = isOnline ? room : null;
+		if (!r) return matchRecord(s, team, { id: `cpu-${at}`, at, kind: 'solo', level, arcade: s.arcade, vs: `CPU ${LEVELS[level]}`, forfeit: false });
+		const people = (t: number, but = -1) => r.seats.flatMap((seat, i) => (seat && seatTeam(r.mode, i) == t && i != but ? [seated[i] || seat.name] : [])).join(' & ');
+		return matchRecord(s, team, {
+			// (The same finished room seen again, after reconnecting, is the same match.)
+			id: `net-${r.code}-${s.n}-${s.score.join('-')}`,
+			at,
+			kind: r.mode,
+			level: -1,
+			arcade: s.arcade,
+			vs: people(1 - team) || TEAM_NAME[1 - team],
+			mate: r.mode == '2v2' ? people(team, r.you) : undefined,
+			pair: r.mode == '2v2' ? (r.you % 2 ? 'attack' : 'defence') : undefined,
+			forfeit: !!r.note
+		});
+	}
+	/** The match is over: the music at the whistle, a moment for the last goal, then the result. */
 	function watchEnd(s: State, team: Team, dt: number) {
 		const over = isOnline ? room?.phase == 'over' : s.phase == 'over';
 		if (!over) {
 			overFor = 0;
 			if (ended) ended = null;
+			if (verdict) verdict = null;
 			return;
 		}
+		if (s.winner >= 0) verdict ??= s.winner == team ? 'win' : 'lose';
 		overFor += dt;
 		if (ended || overFor < 1.4) return;
 		panel = null;
-		const r = isOnline ? { total: 0, best: false } : record(s);
-		ended = { winner: s.winner, score: [s.score[0], s.score[1]], mine: team, pts: s.pts[team], ...s.stats[team], ...r };
+		const r = isOnline ? { total: 0, best: false } : reward(s);
+		const rec = writeUp(s, team);
+		if (s.winner >= 0) addMatch(save.book, rec);
+		keep();
+		ended = { winner: s.winner, score: [s.score[0], s.score[1]], mine: team, rec, ...r };
 	}
 
 	// ── Sound ──
@@ -258,11 +291,11 @@
 		else if (e.e == 'trap') play(e.perfect ? 'perfect' : 'trap');
 		else if (e.e == 'goal') play(e.team == team ? 'goal' : 'concede');
 		else if (e.e == 'skill') e.team == team && play('skill');
-		else if (e.e == 'win') play(e.team == team ? 'win' : 'lose');
+		else if (e.e == 'win') play('full'); // (The winning or losing tune follows.)
 		else play(e.e);
 	}
 	$effect(() => {
-		if (active) gameAudio.music(view == 'match' ? 'foosball-play' : 'foosball-menu');
+		if (active) gameAudio.music(view != 'match' ? 'foosball-menu' : verdict ? `foosball-${verdict}` : 'foosball-play');
 		else gameAudio.stopIf('foosball');
 	});
 
@@ -714,9 +747,18 @@
 			<div class="menu">
 				<button class="btn big" onclick={() => (view = 'solo')}>Single player</button>
 				<button class="btn big" onclick={openOnline}>Multiplayer</button>
+				<button class="btn alt" onclick={() => (view = 'stats')}>Your stats</button>
 				<button class="btn alt" onclick={() => (panel = 'help')}>How to play</button>
 				<button class="btn alt" onclick={() => (panel = 'settings')}>Controls &amp; settings</button>
 				<button class="btn plain" onclick={onquit}>Quit</button>
+			</div>
+		</div>
+	{:else if view == 'stats'}
+		<div class="overlay">
+			<div class="card wide fill">
+				<h2>Your stats</h2>
+				<Stats book={save.book} {loggedIn} />
+				<div class="btns"><button class="btn plain" onclick={() => (view = 'menu')}>Back</button></div>
 			</div>
 		</div>
 	{:else if view == 'solo'}
@@ -818,14 +860,17 @@
 		</div>
 	{:else if view == 'match' && ended}
 		<div class="overlay">
-			<div class="card">
+			<div class="card fill">
 				<h2 class="result" class:won={ended.winner == ended.mine}>{ended.winner == ended.mine ? (isOnline && room?.mode == '2v2' ? 'Your team wins!' : 'You win!') : `${isOnline ? TEAM_NAME[ended.winner] ?? 'Nobody' : 'CPU'} wins`}</h2>
 				<p class="score"><span class="blue">{ended.score[0]}</span> – <span class="red">{ended.score[1]}</span></p>
 				{#if isOnline && room?.note}<p class="state">{room.note}</p>{/if}
-				<p class="state">{ended.shots} shots · {ended.passes} passes · {ended.traps} traps{ended.pts ? ` · ${ended.pts} skill points` : ''}</p>
-				{#if !isOnline}
-					{#if ended.total}<p class="total">Score {ended.total}{ended.best ? ' · new best!' : ''}</p>{/if}
+				{#if ended.total}<p class="total">Score {ended.total}{ended.best ? ' · new best!' : ''}</p>{/if}
+				<div class="sheet">
+					<p class="state">Match time {clock(ended.rec.secs)}</p>
+					<MatchStats rec={ended.rec} you={isOnline && room?.mode == '2v2' ? 'Your team' : 'You'} />
 					{#if ended.total && !loggedIn}<p class="state">Log in to put your scores on the leaderboard.</p>{/if}
+				</div>
+				{#if !isOnline}
 					<div class="btns">
 						<button class="btn big" onclick={() => startSolo(level)}>Rematch</button>
 						<button class="btn alt" onclick={() => (toMenu(), (view = 'solo'))}>Change level</button>
@@ -941,6 +986,27 @@
 	}
 	.card.narrow {
 		width: min(320px, 100%);
+	}
+	/* Long cards: the middle scrolls, the buttons stay in view. */
+	.card.fill {
+		overflow: hidden;
+	}
+	.card.fill > :global(*) {
+		flex-shrink: 0;
+	}
+	.card.fill > .sheet,
+	.card.fill > :global(.book) {
+		flex-shrink: 1;
+		min-height: 0;
+	}
+	.sheet {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		overflow: auto;
+	}
+	.sheet > :global(*) {
+		flex-shrink: 0;
 	}
 	h2 {
 		margin: 0;
@@ -1473,9 +1539,6 @@
 			display: grid;
 			grid-template-columns: 1fr 1fr;
 			width: min(440px, 100%);
-		}
-		.menu .plain {
-			grid-column: span 2;
 		}
 		.card {
 			gap: 7px;
