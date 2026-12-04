@@ -275,7 +275,7 @@ export const GAMES: GameSpec[] = [
 		id: 'foosball',
 		saveKey: 'foosball-save',
 		title: 'Rod Rage',
-		blurb: 'Arcade foosball: trap, pass, curl and bank your shots, grab power-ups and pull off skill shots. Beat the computer to 8, or play 1 v 1 and 2 v 2 online.',
+		blurb: 'Arcade foosball: trap, pass and curl your shots. Beat the computer, or play friends online.',
 		icon: '/games/icons/foosball.png',
 		preview: '/games/previews/foosball.jpg',
 		tagline: 'Arcade foosball',
