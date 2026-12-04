@@ -27,6 +27,8 @@ export const ROD_SPEED = 540;
 export const ROD_ACCEL = 7000;
 /** Seconds of holding the kick to reach full power. */
 export const CHARGE_TIME = 0.8;
+/** How fast the angle of a trapped ball's shot swings across (-1 … 1): the other side can see it coming. */
+export const AIM_RATE = 3.5;
 /** Seconds a ball may be held (trapped) before it pops loose. */
 export const HOLD_LIMIT = 6;
 export const MAX_SPEED = 2100;

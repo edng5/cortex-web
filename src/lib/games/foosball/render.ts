@@ -46,8 +46,13 @@ export interface Scene {
 	hintSize?: number;
 	/** How far the score bar's left and right ends move in, to clear buttons over its corners. */
 	inset?: [number, number];
-	/** How much bigger the score bar and your rods' names are drawn (phones). */
+	/** How much bigger the score bar and your rods' names are drawn (tablets). */
 	zoom?: number;
+	/**
+	 * Phones: the table fills the screen and may be zoomed in, and the page draws the score bar. This is
+	 * what's on view, in canvas units: its middle across, and the clear part from top to bottom.
+	 */
+	screen?: { cx: number; top: number; bottom: number };
 }
 
 interface Bit {
@@ -194,6 +199,7 @@ export class Painter {
 		this.nearHandles(sc);
 		this.aim(sc);
 		this.particles(dt);
+		if (sc.screen) this.charges(sc);
 		ctx.restore();
 		if (sc.hud) this.hudBar(sc);
 		this.texts(sc, dt);
@@ -201,10 +207,11 @@ export class Painter {
 
 	private floor() {
 		const c = this.ctx;
+		// (Wider than the canvas's own shape, for screens that show more of the floor.)
 		c.fillStyle = '#0e2a1a';
-		c.fillRect(-20, -20, CW + 40, CH + 40);
+		c.fillRect(-640, -320, CW + 1280, CH + 640);
 		c.fillStyle = '#11321f';
-		for (let y = 0; y < CH; y += 40) for (let x = (y / 40) % 2 ? 40 : 0; x < CW; x += 80) c.fillRect(x, y, 40, 40);
+		for (let y = -200; y < CH + 200; y += 40) for (let x = (Math.abs(y / 40) % 2 ? 40 : 0) - 480; x < CW + 480; x += 80) c.fillRect(x, y, 40, 40);
 	}
 
 	private table(s: State, time: number) {
@@ -440,14 +447,34 @@ export class Painter {
 			this.handle(sc, i, true);
 			const X = this.sx(RODS[i].x);
 			const mine = sc.mine.includes(i);
+			// (Phones have no room under the table: the rod is named by its buttons, and see `charges`.)
+			if (sc.screen) continue;
 			if (mine) this.label(names[RODS[i].role], X, OY + FH + 44, 10 * (sc.zoom ?? 1), sc.active.includes(i) ? '#ffe14a' : '#bfe8c4', 'center', true);
 			const r = sc.s.rods[i];
-			if (mine && sc.active.includes(i) && r.mode == COCK) {
-				c.fillStyle = '#0b2a14';
-				c.fillRect(X - 29, OY + FH + 31, 58, 9);
-				c.fillStyle = r.charge > 0.92 ? '#ff5a3c' : r.charge > 0.55 ? '#ffd23e' : '#6ee04a';
-				c.fillRect(X - 27, OY + FH + 33, 54 * r.charge, 5);
-			}
+			if (mine && sc.active.includes(i) && r.mode == COCK) this.meter(X, OY + FH + 31, r.charge);
+		}
+	}
+
+	/** How wound up a kick is. */
+	private meter(x: number, y: number, charge: number) {
+		const c = this.ctx;
+		c.fillStyle = '#0b2a14';
+		c.fillRect(x - 29, y, 58, 9);
+		c.fillStyle = charge > 0.92 ? '#ff5a3c' : charge > 0.55 ? '#ffd23e' : '#6ee04a';
+		c.fillRect(x - 27, y + 2, 54 * charge, 5);
+	}
+
+	/** Phones: the kick's meter sits by the working figure nearest the ball. */
+	private charges(sc: Scene) {
+		for (const i of sc.active) {
+			const r = sc.s.rods[i];
+			if (r.mode != COCK || !sc.s.balls.length) continue;
+			const x = RODS[i].x;
+			const b = sc.s.balls.reduce((a, o) => (Math.abs(o.x - x) < Math.abs(a.x - x) ? o : a));
+			let y = manY(sc.s, i, 0);
+			for (let k = 1; k < RODS[i].men.length; k++) if (Math.abs(manY(sc.s, i, k) - b.y) < Math.abs(y - b.y)) y = manY(sc.s, i, k);
+			const Y = this.sy(y);
+			this.meter(this.sx(x), Y > OY + FH - 50 ? Y - 62 : Y + 18, r.charge);
 		}
 	}
 
@@ -502,6 +529,17 @@ export class Painter {
 		const cy = this.sy(by, R);
 		const rad = R + 0.8;
 		const base = b.fire ? '#ff8a1f' : b.sup ? '#ffd53e' : '#fbf3dc';
+		c.save();
+		if (sc.screen) {
+			// Drawn larger and ringed on a phone, so it's easy to pick out.
+			c.translate(cx, cy);
+			c.scale(1.25, 1.25);
+			c.translate(-cx, -cy);
+			c.fillStyle = 'rgba(6,24,12,0.7)';
+			c.beginPath();
+			c.arc(cx, cy, rad + 2.2, 0, Math.PI * 2);
+			c.fill();
+		}
 		if (b.fire || b.sup) {
 			c.shadowColor = base;
 			c.shadowBlur = 18;
@@ -527,6 +565,7 @@ export class Painter {
 			c.arc(cx, cy, 15, -Math.PI / 2, -Math.PI / 2 + left * Math.PI * 2);
 			c.stroke();
 		}
+		c.restore();
 	}
 
 	/** Figures and balls, farthest first. */
@@ -580,14 +619,19 @@ export class Painter {
 		for (const id of this.trails.keys()) if (!live.has(id)) this.trails.delete(id);
 	}
 
-	/** Winding up with a trapped ball: where the shot will go. */
+	/**
+	 * Every shot being wound up with a trapped ball shows where it's pointed: your side's in yellow,
+	 * the other side's in their colour, so there's time to get a figure across.
+	 */
 	private aim(sc: Scene) {
 		const c = this.ctx;
-		for (const i of sc.active) {
-			const b = sc.s.balls.find((o) => o.hold?.rod == i);
+		for (const b of sc.s.balls) {
+			if (!b.hold) continue;
+			const i = b.hold.rod;
 			const r = sc.s.rods[i];
-			if (!b || r.mode != COCK) continue;
+			if (r.mode != COCK) continue;
 			const d = RODS[i];
+			const theirs = d.team != sc.view;
 			const dir = attackDir(d.team);
 			const speed = 520 + 1030 * Math.max(0.15, r.charge);
 			let x = d.x + dir * 17;
@@ -610,8 +654,17 @@ export class Painter {
 				}
 				if (x < 0 || x > FW) break;
 				if (n % 3) continue;
-				c.fillStyle = `rgba(255,240,140,${0.95 - n / 40})`;
-				c.fillRect(this.sx(x) - 3, this.sy(y, R) - 3, 6, 6);
+				const X = this.sx(x);
+				const Y = this.sy(y, R);
+				if (theirs) {
+					c.fillStyle = 'rgba(8,24,14,0.85)';
+					c.fillRect(X - 5, Y - 5, 10, 10);
+					c.fillStyle = d.team == 0 ? '#8fccff' : '#ff8a80';
+					c.fillRect(X - 3, Y - 3, 6, 6);
+				} else {
+					c.fillStyle = `rgba(255,240,140,${0.95 - n / 40})`;
+					c.fillRect(X - 3, Y - 3, 6, 6);
+				}
 			}
 		}
 	}
@@ -705,11 +758,16 @@ export class Painter {
 
 	private texts(sc: Scene, dt: number) {
 		const s = sc.s;
+		// In the middle of whatever is on view.
+		const cx = sc.screen?.cx ?? CW / 2;
+		const top = sc.screen ? Math.max(OY, sc.screen.top) : OY;
+		const bottom = sc.screen ? Math.min(OY + FH, sc.screen.bottom) : OY + FH;
+		const mid = (top + bottom) / 2;
 		this.pops = this.pops.filter((p) => (p.t -= dt) > 0);
 		this.pops.forEach((p, i) => {
 			this.ctx.globalAlpha = Math.min(1, p.t * 2.5);
 			// Each new call-out rises into its place, so it never crosses the one above.
-			this.label(p.text, CW / 2, OY + 34 + i * 25 + Math.max(0, p.t - 1.65) * 60, 17, p.color);
+			this.label(p.text, cx, top + 34 + i * 25 + Math.max(0, p.t - 1.65) * 60, 17, p.color);
 			this.ctx.globalAlpha = 1;
 		});
 		if (this.flash && (this.flash.t -= dt) <= 0) this.flash = null;
@@ -719,20 +777,25 @@ export class Painter {
 			if (b.t > b.dur) this.banner = null;
 			else {
 				const grow = Math.min(1, b.t * 6);
-				this.label(b.text, CW / 2, OY + FH / 2 - 8, Math.round(36 + grow * 28), b.color);
-				if (b.sub) this.label(b.sub, CW / 2, OY + FH / 2 + 40, 20, '#fff');
+				this.label(b.text, cx, mid - 8, Math.round(36 + grow * 28), b.color);
+				if (b.sub) this.label(b.sub, cx, mid + 40, 20, '#fff');
 			}
 		}
-		if (s.phase == 'serve' && sc.hud) this.label(s.timer > 1.3 ? 'GET READY' : 'READY…', CW / 2, OY + FH / 2 - 70, 30, '#ffe14a');
+		if (s.phase == 'serve' && (sc.hud || sc.screen)) this.label(s.timer > 1.3 ? 'GET READY' : 'READY…', cx, mid - 70, 30, '#ffe14a');
 		if (sc.hint) {
 			// On the pitch, along the near wall, on a strip dark enough to read.
 			const c = this.ctx;
 			const size = sc.hintSize ?? 11;
+			// (Phones get it on two short lines, to fit between the thumb buttons.)
+			const lines = sc.hint.split('\n');
+			const step = size * 1.35;
 			c.font = `bold ${size}px ${ARIAL}`;
-			const w = Math.min(FW - 20, c.measureText(sc.hint).width + 22);
+			const w = Math.min(FW - 20, Math.max(...lines.map((l) => c.measureText(l).width)) + 22);
+			const h = size + 8 + step * (lines.length - 1);
+			const y = bottom - 8 - h;
 			c.fillStyle = 'rgba(8,32,18,0.78)';
-			c.fillRect(CW / 2 - w / 2, OY + FH - 16 - size, w, size + 8);
-			this.label(sc.hint, CW / 2, OY + FH - 12 - size / 2, size, '#eaffea', 'center', false, ARIAL);
+			c.fillRect(cx - w / 2, y, w, h);
+			lines.forEach((l, i) => this.label(l, cx, y + 4 + size / 2 + step * i, size, '#eaffea', 'center', false, ARIAL));
 		}
 	}
 }

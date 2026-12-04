@@ -10,12 +10,12 @@
 	import { gameAudio } from '$lib/games/audio.svelte';
 	import { session } from '$lib/session.svelte';
 	import { LEVELS } from './ai';
-	import { FH, ITEMS, ITEM_KINDS, TEAM_NAME, WIN_GOALS, type Team } from './constants';
-	import type { Options } from './controls';
+	import { FH, FW, ITEMS, ITEM_KINDS, RODS, ROLE_NAME, TEAM_COLOR, TEAM_NAME, TEAM_RODS, WIN_GOALS, type Team } from './constants';
+	import type { Options, Pilot } from './controls';
 	import { LocalMatch, OnlineMatch, type Match, type OnlineStatus } from './match';
 	import MatchStats from './MatchStats.svelte';
 	import { GOAL_CHOICES, seatName, seatTeam, type ClientMessage, type Mode, type RoomInfo } from './protocol';
-	import { CH, CW, OY, Painter } from './render';
+	import { CH, CW, OX, OY, Painter } from './render';
 	import type { Ev, State } from './sim';
 	import Stats from './Stats.svelte';
 	import { addMatch, clock, emptyBook, matchRecord, type Book, type MatchRecord } from './stats';
@@ -28,6 +28,8 @@
 		/** Left unset until chosen: on for phones, off on a computer (where A and D choose). */
 		follow?: boolean;
 		autoLift: boolean;
+		/** Phones: how far zoomed in (an index into ZOOMS). */
+		zoom?: number;
 		arcade: boolean;
 		difficulty: number;
 		wins: number[];
@@ -319,11 +321,98 @@
 		};
 		return [side(0), side(1)];
 	}
-	/** The controls are written on the table for a match's first 20 seconds. */
-	const HINT_STEPS = 20 * 60;
+	// ── Phones held sideways ──
+	/** The room the game has. */
+	let boxW = $state(0);
+	let boxH = $state(0);
+	/** A phone: in a match the table fills the screen, under a score bar of the page's own. */
+	const compact = $derived(touch && boxH > 0 && boxH <= 520);
+	/** The table with its rails, in canvas units, and the screen pixels the score bar takes. */
+	const SHOWN = { left: 10, right: 950, top: OY - 14, bottom: OY + FH + 26 };
+	const BAR = 40;
+	/** The camera: canvas units at the screen's top left, screen pixels to a unit, and whether it was zoomed. */
+	let cam = { x: 0, y: 0, k: 1, zoomed: false };
+	const within = (v: number, lo: number, hi: number) => (lo > hi ? (lo + hi) / 2 : Math.max(lo, Math.min(hi, v)));
+	const ZOOMS = [
+		{ name: 'Whole table', how: 'all of it in view', by: 1 },
+		{ name: 'Close', how: 'follows the ball', by: 1.25 },
+		{ name: 'Closer', how: 'biggest', by: 1.5 }
+	];
+	const zoomAt = () => Math.max(0, Math.min(ZOOMS.length - 1, Math.trunc(Number(save.zoom) || 0)));
+	function setZoom(n: number) {
+		save.zoom = n;
+		keep();
+	}
+	/** Whole, the table sits as large as it can between the thumbs. Zoomed, the camera follows the ball. */
+	function lookAt(s: State, p: Pilot | null, side: Team, dt: number) {
+		const wide = SHOWN.right - SHOWN.left;
+		const tall = SHOWN.bottom - SHOWN.top;
+		// Room is left at each end for the controls, as far as the screen can spare it.
+		const whole = Math.min((boxH - BAR + 2) / tall, Math.max((boxW - 146) / wide, (boxW / wide) * 0.9));
+		const close = ZOOMS[zoomAt()].by;
+		if (close == 1) {
+			const left = Math.max(0, (boxW - wide * whole) / 2 - 7);
+			const top = BAR - 2 + Math.max(0, boxH - BAR + 2 - tall * whole) / 2;
+			cam = { x: SHOWN.left - left / whole, y: SHOWN.top - top / whole, k: whole, zoomed: false };
+			return;
+		}
+		const k = whole * close;
+		const x = RODS[p?.active[0] ?? 3].x;
+		const ball = s.balls.length ? s.balls.reduce((a, b) => (Math.abs(b.x - x) < Math.abs(a.x - x) ? b : a)) : null;
+		const bx = OX + (!ball ? FW / 2 : side == 1 ? FW - ball.x : ball.x);
+		const by = OY + (!ball ? FH / 2 : side == 1 ? FH - ball.y : ball.y);
+		// (It can go far enough past an end or the near wall to bring them out from under the controls.)
+		const tx = within(bx - boxW / 2 / k, SHOWN.left - 66 / k, SHOWN.right + (80 - boxW) / k);
+		const ty = within(by - (boxH + BAR) / 2 / k, SHOWN.top - BAR / k, SHOWN.bottom + (44 - boxH) / k);
+		// (A new zoom level jumps straight there, even while paused.)
+		const ease = cam.zoomed && cam.k == k ? 1 - Math.exp(-dt * 4.5) : 1;
+		cam = { x: cam.x + (tx - cam.x) * ease, y: cam.y + (ty - cam.y) * ease, k, zoomed: true };
+	}
+	/** The phone score bar: your side first. */
+	interface Score {
+		goals: number;
+		arcade: boolean;
+		/** Seconds the golden corners have left (0: none). */
+		gold: number;
+		sides: { name: string; color: string; light: string; score: number; pts: number; hype: number; fx: string }[];
+	}
+	let bar = $state.raw<Score | null>(null);
+	let barKey = '';
+	/** The rod you're working (phones name it over the rod buttons). */
+	let working = $state(-1);
+	/** It holds the ball, with a row behind to give it to: ◀ is a back pass. */
+	let backPass = $state(false);
+	const TIMED = ['fire', 'turbo', 'magnet', 'giant', 'shield', 'ice', 'wide'] as const;
+	function tellScore(s: State, mine: Team, who: [string, string]) {
+		const next: Score = {
+			goals: s.goals,
+			arcade: s.arcade,
+			gold: s.gold ? Math.ceil(s.gold.t) : 0,
+			sides: [mine, (1 - mine) as Team].map((t) => ({
+				name: who[t],
+				color: TEAM_COLOR[t],
+				light: t == 0 ? '#8fccff' : '#ff9a90',
+				score: s.score[t],
+				pts: s.pts[t],
+				hype: Math.round(s.hype[t]),
+				fx: TIMED.filter((k) => s.fx[t][k] > 0)
+					.slice(0, 3)
+					.map((k) => `${ITEMS[k].icon}${Math.ceil(s.fx[t][k])}`)
+					.join(' ')
+			}))
+		};
+		const key = JSON.stringify(next);
+		if (key != barKey) {
+			barKey = key;
+			bar = next;
+		}
+	}
+
+	/** The controls are written on the table as a match starts. */
+	const hintSteps = () => (touch ? 6 : 20) * 60;
 	const hint = () =>
 		touch
-			? 'Left thumb: slide · KICK: hold, let go · TRAP: catch · PASS: tap or swipe'
+			? 'Left thumb: slide · KICK: hold, let go · TRAP: catch\nPASS: tap or swipe · ◀ with the ball: pass back'
 			: 'A / D: pick a rod · Mouse: slide · Left click: hold, let go to shoot · Right click: stop · E / Q: pass · Enter: menu';
 
 	function frame(ctx: CanvasRenderingContext2D, now: number) {
@@ -368,7 +457,43 @@
 			if (inMatch) sound(e, match.view);
 		}
 		if (inMatch) watchEnd(s, match.view, moving ? dt : 0);
-		painter.paint(ctx, { s, view: inMatch ? match.view : 0, time, mine: p?.rods ?? [], active: p && !ended ? p.active : [], names: who, ease: match.ease, hud: inMatch, hint: inMatch && s.n < HINT_STEPS ? hint() : undefined, hintSize: touch ? 16 : undefined, inset: inMatch && touch ? corners() : undefined, zoom: touch ? 1.15 : undefined }, moving ? dt : 0);
+		const phone = inMatch && compact;
+		const dpr = Math.min(window.devicePixelRatio || 1, 2);
+		const el = ctx.canvas;
+		const w = Math.round((phone ? boxW : CW) * dpr);
+		const h = Math.round((phone ? boxH : CH) * dpr);
+		if (el.width != w || el.height != h) {
+			el.width = w;
+			el.height = h;
+		}
+		if (phone) {
+			lookAt(s, p, match.view, moving ? dt : 0);
+			tellScore(s, match.view, who);
+			ctx.setTransform(dpr * cam.k, 0, 0, dpr * cam.k, -cam.x * cam.k * dpr, -cam.y * cam.k * dpr);
+		} else ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+		const rod = p && !ended ? p.active[0] : -1;
+		if (rod != working) working = rod;
+		const back = rod >= 0 && s.balls.some((b) => b.hold?.rod == rod) && TEAM_RODS[match.view].indexOf(rod) > 0;
+		if (back != backPass) backPass = back;
+		painter.paint(
+			ctx,
+			{
+				s,
+				view: inMatch ? match.view : 0,
+				time,
+				mine: p?.rods ?? [],
+				active: p && !ended ? p.active : [],
+				names: who,
+				ease: match.ease,
+				hud: inMatch && !phone,
+				hint: inMatch && s.n < hintSteps() ? hint() : undefined,
+				hintSize: phone ? 11 / cam.k : touch ? 16 : undefined,
+				inset: inMatch && touch && !phone ? corners() : undefined,
+				zoom: touch ? 1.15 : undefined,
+				screen: phone ? { cx: cam.x + boxW / 2 / cam.k, top: cam.y + BAR / cam.k, bottom: cam.y + boxH / cam.k } : undefined
+			},
+			moving ? dt : 0
+		);
 		if (slider && p) slider.style.setProperty('--at', ((p.knob(sliding) + 1) / 2).toFixed(3));
 	}
 
@@ -410,6 +535,7 @@
 	/** The canvas keeps its shape inside whatever room there is: how big it's drawn, and where. */
 	function fit() {
 		const r = canvas!.getBoundingClientRect();
+		if (view == 'match' && compact) return { k: cam.k, x: r.left - cam.x * cam.k, y: r.top - cam.y * cam.k };
 		const k = Math.min(r.width / CW, r.height / CH) || 1;
 		return { k, x: r.left + (r.width - CW * k) / 2, y: r.top + (r.height - CH * k) / 2 };
 	}
@@ -641,7 +767,7 @@
 
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={release} />
 
-<div class="rr">
+<div class="rr" bind:clientWidth={boxW} bind:clientHeight={boxH}>
 	<!-- svelte-ignore a11y_no_static_element_interactions -->
 	<canvas
 		bind:this={canvas}
@@ -658,8 +784,35 @@
 
 	{#if view == 'match'}
 		<button class="corner" class:touch onclick={toggleMenu} aria-label="Match menu" hidden={!!ended}>☰</button>
+		{#if compact}
+			<!-- A quick way round the zoom levels (also under Controls & settings). -->
+			<button class="corner touch zoom" class:on={zoomAt() > 0} onclick={() => setZoom((zoomAt() + 1) % ZOOMS.length)} aria-label="Zoom: {ZOOMS[zoomAt()].name}. Tap to change" hidden={!!ended}>🔍{#if zoomAt()}<small>{zoomAt()}</small>{/if}</button>
+			{#if bar}
+				<div class="hudbar">
+					{#each bar.sides as side, n (n)}
+						<div class="hudside" class:right={n == 1} style="--team: {side.color}; --light: {side.light}">
+							<b>{side.name}</b>
+							<span>
+								{#if bar.arcade}
+									<i class:full={side.hype >= 100}><em style="width: {side.hype}%"></em></i>
+									<small>{side.pts} pts</small>
+									{#if side.fx}<small>{side.fx}</small>{/if}
+								{/if}
+							</span>
+							<strong>{side.score}</strong>
+						</div>
+						{#if n == 0}
+							<div class="hudmid" class:gold={bar.gold > 0}>
+								<small>{bar.gold ? '★ gold' : 'first to'}</small>
+								<b>{bar.gold || bar.goals}</b>
+							</div>
+						{/if}
+					{/each}
+				</div>
+			{/if}
+		{/if}
 		{#if isOnline}
-			<span class="net" class:bad={status != 'open'}>{status == 'open' ? `${ping} ms` : 'offline'}</span>
+			<span class="net" class:compact class:bad={status != 'open'}>{status == 'open' ? `${ping} ms` : 'offline'}</span>
 		{/if}
 		{#if isOnline && status != 'open'}
 			<p class="toast">Connection lost. Reconnecting… your seat is held for 45 seconds.</p>
@@ -667,12 +820,13 @@
 			<p class="toast" role="alert">{netError}</p>
 		{/if}
 		{#if touch && !panel && !ended}
-			<div class="drag" use:dragZone>
+			<div class="drag" class:compact use:dragZone>
 				<div class="slider" aria-hidden="true"><span>▲</span><span>▼</span><i></i></div>
 			</div>
 			<!-- See-through buttons over the table: rods under the left thumb, the ball under the right. -->
-			<div class="pads" aria-hidden="true">
-				<div class="pad rod back" use:press={rodTo(-1)}><b>◀</b><small>rod</small></div>
+			<div class="pads" class:compact aria-hidden="true">
+				{#if compact && working >= 0}<span class="rodname">{ROLE_NAME[RODS[working].role]}</span>{/if}
+				<div class="pad rod back" class:pass-back={backPass} use:press={rodTo(-1)}><b>◀</b><small>{backPass ? 'pass' : 'rod'}</small></div>
 				<div class="pad rod ahead" use:press={rodTo(1)}><b>▶</b><small>rod</small></div>
 				<div class="pad pass" use:swipePass><b>pass</b><small>▲ swipe ▼</small></div>
 				<div class="pad trap" use:press={trap}><b>trap</b></div>
@@ -688,9 +842,9 @@
 				<p>First team to the target score wins. Each side works four rods: <b>1 goalie</b>, <b>2 defenders</b>, <b>5 midfielders</b> and <b>3 attackers</b>. Your goal is on the left.</p>
 				{#if touch}
 				<h3>Left thumb: rods</h3>
-				<p>Put your thumb anywhere on the left and the slider comes to it: drag up and down to slide, and the knob shows where your rod is. <b>◀ ▶</b> picks a rod; by itself the one that matters also follows the ball (you can turn that off in settings).</p>
+				<p>Put your thumb anywhere on the left and the slider comes to it: drag up and down to slide, and the knob shows where your rod is. <b>◀ ▶</b> picks a rod; by itself the one that matters also follows the ball (you can turn that off in settings). <b>🔍</b> at the top, or Zoom under Controls &amp; settings, brings the table closer and follows the ball.</p>
 				<h3>Right thumb: ball</h3>
-				<p>Hold <b>KICK</b> and let go to shoot. Hold <b>TRAP</b> as the ball arrives to control it. Tap <b>PASS</b> to pass forward, or swipe it up or down to pass along the rod.</p>
+				<p>Hold <b>KICK</b> and let go to shoot. Hold <b>TRAP</b> as the ball arrives to control it. Tap <b>PASS</b> to pass forward, or swipe it up or down to pass along the rod. With the ball, <b>◀</b> passes it back a row.</p>
 				{:else}
 				<h3>Mouse and keyboard (one rod at a time)</h3>
 				<dl>
@@ -705,12 +859,13 @@
 				</dl>
 				<p>Control moves with your passes. In 2 v 2 each player has two rods. Rods you aren't working guard by themselves.</p>
 				<h3>Phones and tablets</h3>
-				<p>Hold the screen sideways: drag on the left to slide, with KICK, TRAP and PASS under your right thumb.</p>
+				<p>Hold the screen sideways: drag on the left to slide, with KICK, TRAP and PASS under your right thumb. 🔍 zooms in (also under Controls &amp; settings).</p>
 				{/if}
 				<h3>Technique</h3>
 				<ul>
 					<li><b>Control:</b> hold trap as the ball arrives and it sticks to your player. You have 6 seconds.</li>
 					<li><b>Aim:</b> with a trapped ball, keep charging and press up or down to angle the shot. Still pressing as you let go curls it.</li>
+					<li><b>Defend:</b> a shot being wound up shows its angle as a dotted line (theirs in their colour), so get a figure across. They can see yours too.</li>
 					<li><b>Angles and spin:</b> strike a moving ball while sliding to send it off at an angle with spin on it.</li>
 					<li><b>Walls:</b> shots and passes bank off the walls and corner ramps, and spin changes the bounce.</li>
 				</ul>
@@ -735,6 +890,14 @@
 				{/if}
 				<label><input type="checkbox" checked={follows()} onchange={(e) => ((save.follow = e.currentTarget.checked), applyOptions())} /> Switch to the rod nearest the ball by itself</label>
 				<label><input type="checkbox" bind:checked={save.autoLift} onchange={applyOptions} /> Lift rods by themselves to let your own shots through</label>
+				{#if compact}
+					<h3>Zoom</h3>
+					<div class="choices three">
+						{#each ZOOMS as z, n (z.name)}
+							<button class="choice" class:on={zoomAt() == n} aria-pressed={zoomAt() == n} onclick={() => setZoom(n)}><b>{z.name}</b><small>{z.how}</small></button>
+						{/each}
+					</div>
+				{/if}
 				<div class="btns">
 					<button class="btn alt" onclick={() => (panel = 'help')}>All the controls</button>
 					<button class="btn" onclick={() => (panel = view == 'match' ? 'menu' : null)}>Back</button>
@@ -1094,6 +1257,9 @@
 	.choices.four {
 		grid-template-columns: repeat(4, minmax(0, 1fr));
 	}
+	.choices.three {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
 	.choice {
 		display: flex;
 		flex-direction: column;
@@ -1336,6 +1502,126 @@
 	.corner[hidden] {
 		display: none;
 	}
+	.corner.touch.zoom {
+		left: 48px;
+		font-size: 15px;
+	}
+	.zoom small {
+		position: absolute;
+		right: 2px;
+		bottom: 0;
+		font: 900 10px system-ui, sans-serif;
+		color: #ffe14a;
+	}
+	.corner.zoom.on {
+		border-color: #ffe14a;
+		background: #2f7a45;
+	}
+	/* The phone score bar, between the buttons in the top corners. */
+	.hudbar {
+		position: absolute;
+		top: 3px;
+		left: 90px;
+		right: 104px;
+		height: 37px;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+		gap: 4px;
+		pointer-events: none;
+	}
+	.hudside,
+	.hudmid {
+		border-radius: 9px;
+		background: rgba(9, 38, 22, 0.94);
+	}
+	.hudside {
+		display: grid;
+		grid-template-areas: 'name score' 'more score';
+		grid-template-columns: minmax(0, 1fr) auto;
+		grid-template-rows: 20px 14px;
+		align-content: center;
+		column-gap: 8px;
+		padding: 0 8px;
+		border-left: 5px solid var(--team);
+	}
+	.hudside.right {
+		grid-template-areas: 'score name' 'score more';
+		grid-template-columns: auto minmax(0, 1fr);
+		border-left: 0;
+		border-right: 5px solid var(--team);
+		text-align: right;
+	}
+	.hudside b {
+		grid-area: name;
+		overflow: hidden;
+		font: 800 15px/20px system-ui, sans-serif;
+		white-space: nowrap;
+		text-overflow: ellipsis;
+	}
+	.hudside span {
+		grid-area: more;
+		display: flex;
+		align-items: center;
+		gap: 6px;
+		overflow: hidden;
+		font: 700 11px/14px system-ui, sans-serif;
+		white-space: nowrap;
+		color: #bfe8c4;
+	}
+	.hudside.right span {
+		flex-direction: row-reverse;
+	}
+	.hudside small {
+		font-size: 11px;
+	}
+	/* The hype bar. */
+	.hudside i {
+		flex: 0 1 54px;
+		display: flex;
+		height: 7px;
+		border-radius: 4px;
+		background: #03100a;
+		overflow: hidden;
+	}
+	.hudside.right i {
+		justify-content: flex-end;
+	}
+	.hudside em {
+		height: 100%;
+		background: #c084fc;
+	}
+	.hudside .full em {
+		background: #facc15;
+		box-shadow: 0 0 6px #facc15;
+	}
+	.hudside strong {
+		grid-area: score;
+		align-self: center;
+		font: 900 27px/1 'Arial Black', 'Arial Bold', Gadget, Arial, sans-serif;
+		color: var(--light);
+	}
+	.hudmid {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		min-width: 50px;
+		padding: 0 4px;
+		line-height: 1.1;
+		color: #bfe8c4;
+	}
+	.hudmid small {
+		font-size: 9px;
+		font-weight: 700;
+		text-transform: uppercase;
+	}
+	.hudmid b {
+		font: 900 16px 'Arial Black', 'Arial Bold', Gadget, Arial, sans-serif;
+	}
+	.hudmid.gold {
+		background: rgba(92, 70, 6, 0.95);
+		color: #ffe14a;
+	}
 	.net {
 		position: absolute;
 		left: 8px;
@@ -1346,6 +1632,11 @@
 	}
 	.net.bad {
 		color: #ffb4a8;
+	}
+	.net.compact {
+		left: 50%;
+		bottom: 1px;
+		transform: translateX(-50%);
 	}
 	.toast {
 		position: absolute;
@@ -1516,10 +1807,66 @@
 		width: 58px;
 		height: 58px;
 	}
+	/* With the ball, ◀ passes it back: dressed like PASS. */
+	.pad.rod.pass-back {
+		--c: 170, 105, 40;
+		background: rgba(var(--c), 0.75);
+		border-color: #ffe14a;
+	}
 	.pad:global(.on) {
 		background: rgba(var(--c), 0.85);
 		border-color: #fff;
 		transform: scale(0.94);
+	}
+	/* Phones: slimmer controls, kept to the ends of the screen so the table stays clear. */
+	.drag.compact .slider {
+		--knob: 48px;
+		--long: min(196px, 100% - 96px);
+		left: max(6px, env(safe-area-inset-left));
+		top: calc((100% - 82px - var(--long)) / 2);
+		width: 50px;
+		border-radius: 25px;
+	}
+	.pads.compact {
+		--l: max(6px, env(safe-area-inset-left));
+		--r: max(6px, env(safe-area-inset-right));
+		--b: max(8px, env(safe-area-inset-bottom));
+	}
+	.compact .pad.rod {
+		width: 42px;
+		height: 52px;
+		border-radius: 14px;
+	}
+	.compact .pad.rod.ahead {
+		left: calc(var(--l) + 46px);
+	}
+	.compact .pad.kick {
+		width: 78px;
+		height: 78px;
+	}
+	.compact .pad.trap {
+		right: calc(var(--r) + 8px);
+		bottom: calc(var(--b) + 81px);
+		width: 62px;
+		height: 62px;
+	}
+	/* Beside KICK, along the bottom (over the table's corner, see-through like the rest). */
+	.compact .pad.pass {
+		right: calc(var(--r) + 86px);
+		bottom: calc(var(--b) + 4px);
+		width: 66px;
+		height: 66px;
+	}
+	.rodname {
+		position: absolute;
+		left: var(--l);
+		bottom: calc(var(--b) + 57px);
+		width: 88px;
+		font: 900 12px 'Arial Black', 'Arial Bold', Gadget, Arial, sans-serif;
+		text-align: center;
+		text-transform: uppercase;
+		color: #ffe14a;
+		text-shadow: 0 1px 3px #000, 0 0 2px #000;
 	}
 	@container (max-width: 560px) {
 		.choices.four {

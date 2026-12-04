@@ -8,6 +8,7 @@
 // while sliding sends it off at an angle with spin on it. A trapped ball is pinned to a foot and
 // moves with it, until it's shot, passed, or the shot clock runs out.
 import {
+	AIM_RATE,
 	BALL_R as R,
 	CHARGE_TIME,
 	CORNER,
@@ -344,8 +345,27 @@ export function guardCmd(s: State, i: number, strength: number): Cmd {
 	let y = ball.y;
 	const t = (d.x - ball.x) / ball.vx;
 	if (Number.isFinite(t) && t > 0 && t < 1.2) y = fold(ball.y + ball.vy * t).y;
-	c.y = bestOffset(s, i, y).off;
+	// A shot being wound up in front of it shows where it's pointed.
+	c.y = bestOffset(s, i, threat(s, i)?.y ?? y).off;
 	return c;
+}
+
+/** Where a ball let go from (x0, y0) at shot angle `aim`, attacking `dir`, crosses `x` (curl aside). */
+export const shotAt = (x0: number, y0: number, aim: number, dir: number, x: number) => fold(y0 + Math.tan(clamp(aim, -1, 1) * 0.92) * (x - x0) * dir).y;
+
+/** A shot the other team is winding up with a trapped ball, that rod `i` stands in the way of. */
+export function threat(s: State, i: number): { b: Ball; y: number } | null {
+	const d = RODS[i];
+	for (const b of s.balls) {
+		if (!b.hold) continue;
+		const from = RODS[b.hold.rod];
+		const r = s.rods[b.hold.rod];
+		if (from.team == d.team || r.mode != COCK) continue;
+		const dir = attackDir(from.team);
+		const x0 = from.x + dir * 17;
+		if ((d.x - x0) * dir > 0) return { b, y: shotAt(x0, b.y, r.aim, dir, d.x) };
+	}
+	return null;
 }
 
 /** The figure (and rod offset) that gets to `y` with the least sliding. */
@@ -542,10 +562,12 @@ function stepRod(s: State, i: number, order: Cmd | 'coast', out: Ev[]) {
 		r.mode = COCK;
 		r.t = 0;
 		r.charge = 0;
+		r.aim = 0;
 	}
 	if (r.mode == COCK) {
 		r.charge = Math.min(1, r.charge + TICK / CHARGE_TIME);
-		r.aim = c.aim;
+		// With the ball trapped, the angle swings across at a pace the other side can see and answer.
+		r.aim = held ? toward(r.aim, c.aim, AIM_RATE * TICK) : c.aim;
 		r.curl = c.curl;
 		if (!c.k) {
 			r.power = Math.max(0.15, r.charge);

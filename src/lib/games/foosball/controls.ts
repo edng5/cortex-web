@@ -126,8 +126,10 @@ export class Pilot {
 		this.pending = dir ? 2 * dir * this.sign : 1;
 	}
 
+	/** The phone's ◀ ▶ buttons pick a rod; while yours holds the ball, ◀ passes it back instead. */
 	touchShift(by: number) {
-		this.shift(by);
+		if (by < 0 && this.holding(this.rod)) this.pending = -1;
+		else this.shift(by);
 	}
 
 	private holding(rod: number) {
