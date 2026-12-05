@@ -30,6 +30,8 @@ export interface TouchSpec {
 	landscape?: boolean;
 	/** Joystick in the middle of the screen with the buttons beside it (instead of at the edges). */
 	center?: boolean;
+	/** The pause menu in the screen's top left corner (instead of above the controls, over the game). */
+	pauseCorner?: boolean;
 	/** Re-press the held direction every this many ms (for one-action-per-press games). */
 	repeat?: number;
 	buttons: { label: string; code: string; big?: boolean }[];
@@ -154,7 +156,7 @@ export const GAMES: GameSpec[] = [
 			{ keys: ['Enter'], label: 'pause / play again' },
 			MOUSE
 		],
-		touch: { stick: '8', stick2: true, bigStick: true, landscape: true, buttons: [{ label: 'Pause', code: 'Enter' }] },
+		touch: { stick: '8', stick2: true, bigStick: true, landscape: true, pauseCorner: true, buttons: [{ label: 'Pause', code: 'Enter' }] },
 		boards: { 1: 'Easy', 2: 'Medium', 3: 'Hard' },
 		load: async () => {
 			const m = await import('./fishy/Fishy');

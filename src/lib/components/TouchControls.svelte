@@ -175,9 +175,10 @@
 	</div>
 {/if}
 <div class="touch" class:center={spec.center} aria-hidden="true">
-	<!-- Pause (Enter): a menu button just above the controls, under the game. -->
+	<!-- Pause (Enter): a menu button just above the controls, under the game (or in the top left
+	     corner, for games that fill the height). -->
 	{#if spec.buttons.some((b) => b.code == 'Enter') && !hidden.includes('Enter')}
-		<div class="btn menu-btn" class:off={disabled.includes('Enter')} use:button={'Enter'} aria-hidden="true">
+		<div class="btn menu-btn" class:corner={spec.pauseCorner} class:off={disabled.includes('Enter')} use:button={'Enter'} aria-hidden="true">
 			<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 6h16M4 12h16M4 18h16" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" /></svg>
 		</div>
 	{/if}
@@ -357,6 +358,13 @@
 		border-color: rgba(255, 255, 255, 0.25);
 		background: rgba(10, 14, 26, 0.95);
 		color: #fff;
+	}
+	/* Level with the ✕ and sound buttons across the top. */
+	.btn.menu-btn.corner {
+		position: fixed;
+		top: calc(6px + env(safe-area-inset-top));
+		bottom: auto;
+		left: calc(8px + env(safe-area-inset-left));
 	}
 	.btn.big {
 		width: 82px;
