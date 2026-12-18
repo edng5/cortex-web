@@ -84,7 +84,7 @@ function standIn(r: Rng, ids: RoundId[], recent: RoundId[][]): RoundId {
 	return r.pick(rested.length ? rested : all);
 }
 
-const usedKeys = (type: RoundId) => new Set((db().prepare('SELECT key FROM bs_used WHERE type = ?').all(type) as { key: string }[]).map((x) => x.key));
+const usedKeys = (type: RoundId) => new Set((db().prepare('SELECT key FROM bs_used WHERE type = ? ORDER BY day').all(type) as { key: string }[]).map((x) => x.key));
 
 const held = new Map<string, DayRound[]>();
 /** The day's puzzles, made the first time they're needed. */

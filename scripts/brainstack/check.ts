@@ -3,7 +3,8 @@
 //   npx tsx scripts/brainstack/check.ts [puzzles of each kind]
 import { ROUNDS, type RoundId, info } from '../../src/lib/games/brainstack/types';
 import { fits, maker, lineup } from '../../src/lib/server/brainstack/day';
-import { rng } from '../../src/lib/server/brainstack/kit';
+import { answers, match, nearly, plain, rng } from '../../src/lib/server/brainstack/kit';
+import { isWord } from '../../src/lib/server/brainstack/rounds/words';
 import { logoIds, setDay } from '../../src/lib/server/brainstack/rounds/quiz';
 import { clipIds } from '../../src/lib/server/brainstack/rounds/sound';
 import { sketchExample } from '../../src/lib/games/brainstack/sketch';
@@ -14,7 +15,7 @@ import { GROUPS, LAB } from '../../src/lib/server/brainstack/data/science';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { problem } from '../../src/lib/server/brainstack/news';
+import { problem } from '../../src/lib/server/brainstack/brain';
 
 // (A database of its own, so the real one isn't touched.)
 process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bs-check-')), 'check.db');
@@ -165,6 +166,27 @@ for (let d = 0; d < 400; d++) {
 	recent.length = Math.min(recent.length, 6);
 }
 console.log('400 lineups in', Math.round(performance.now() - t0), 'ms; times each came up:', [...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+// Rare Pick's worked-out prompts: plenty of them, and each list is what it says.
+{
+	const { twists } = await import('../../src/lib/server/brainstack/write'), all = twists(), get = (q: string) => all.find((x) => x[0] === q)?.[1];
+	const two = get('Name a US state with two words in its name');
+	if (all.length < 100 || new Set(all.map((x) => x[0])).size !== all.length || two?.split(', ').sort().join() !== 'new hampshire,new jersey,new mexico,new york,north carolina,north dakota,rhode island,south carolina,south dakota,west virginia') {
+		bad++;
+		console.log('BAD TWISTS', all.length, two);
+	}
+}
+// Misspellings: put right, asked about, or left alone.
+{
+	const africa = answers('egypt, niger, nigeria, mozambique, zimbabwe, kenya, cameroon'), song = answers('bohemian rhapsody'), riddle = answers('shadow');
+	const cases: [string, ReturnType<typeof answers>, string][] = [['Zimbabwi', africa, '=zimbabwe'], ['cameron', africa, '=cameroon'], ['zimbawbway', africa, '?zimbabwe'], ['mozambeek', africa, '?mozambique'], ['nigera', africa, '?niger/nigeria'], ['japan', africa, ''], ['bohemian rapsidey', song, '?bohemian rhapsody'], ['another one bites the dust', song, ''], ['shaddoe', riddle, '?shadow'], ['shade', riddle, 'word'], ['window', riddle, 'word']];
+	for (const [typed, list, want] of cases) {
+		const m = match(typed, list), got = m >= 0 ? `=${list[m].name}` : isWord(plain(typed)) ? 'word' : nearly(typed, list).length ? `?${nearly(typed, list).map((k) => list[k].name).join('/')}` : '';
+		if (got !== want && !(want === '' && got === 'word')) {
+			bad++;
+			console.log('SPELLING', typed, 'gave', got || 'nothing', 'not', want || 'nothing');
+		}
+	}
+}
 // This Week publishes without anyone reading it first: its checks have to catch each kind of mistake.
 {
 	const src = 'The comet survey names the newly found moon of Uranus Puck II after a public vote.', notes = `* ${src}\n* Something else happened.`;

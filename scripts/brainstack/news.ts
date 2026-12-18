@@ -10,7 +10,8 @@
 // It works on the database in data/app.db (or DATABASE_PATH). Your own set is a file like
 // { "day": "2026-12-18", "items": [{ "q": "…?", "options": ["…", "…", "…", "…"], "right": 0, "source": "…" }, …] }.
 import fs from 'node:fs';
-import { NEWS_SIZE, type NewsSet, newestNews, newsFor, problem, removeNews, saveNews, writeNews } from '../../src/lib/server/brainstack/news';
+import { problem } from '../../src/lib/server/brainstack/brain';
+import { NEWS_SIZE, type NewsSet, newestNews, newsFor, removeNews, saveNews, writeNews } from '../../src/lib/server/brainstack/news';
 
 const has = (f: string) => process.argv.includes(f);
 function show(s: NewsSet | null) {

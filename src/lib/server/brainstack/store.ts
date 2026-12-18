@@ -110,6 +110,22 @@ export function db(): Database.Database {
 			items     TEXT NOT NULL,            -- JSON: This Week's questions (see news.ts)
 			made_at   INTEGER NOT NULL
 		);
+		CREATE TABLE IF NOT EXISTS bs_bank (
+			bank      TEXT NOT NULL,            -- which list it adds to (see bank.ts)
+			key       TEXT NOT NULL,            -- as in bs_used
+			item      TEXT NOT NULL,            -- JSON, in the shape of that list
+			source    TEXT,                     -- the sentence it came from, if it came from one
+			made_at   INTEGER NOT NULL,
+			off       INTEGER NOT NULL DEFAULT 0, -- 1: set aside (players said it's wrong)
+			PRIMARY KEY (bank, key)
+		);
+		CREATE TABLE IF NOT EXISTS bs_flags (
+			type      TEXT NOT NULL,            -- the round
+			key       TEXT NOT NULL,            -- the question
+			player    TEXT NOT NULL,
+			at        INTEGER NOT NULL,
+			PRIMARY KEY (type, key, player)
+		);
 		CREATE TABLE IF NOT EXISTS bs_friends (
 			a         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
 			b         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,

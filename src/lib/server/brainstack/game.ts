@@ -3,13 +3,15 @@
 import crypto from 'node:crypto';
 import { decrypt, keysConfigured } from '$lib/server/crypto';
 import { getPlayerName } from '$lib/server/player-name';
+import { report } from './bank';
+import { isWord } from './rounds/words';
 import { maskEmail, submitScore } from '$lib/server/scores';
 import {
 	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, FAMILY_IDS, type Family, type FinishInfo, HAND_MAX, LEAGUES, type Me, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf, packSize
 } from '$lib/games/brainstack/types';
 import { addDays, dayNow, daysBetween, resetAt, stackNo, weekOf } from './clock';
 import { type DayRound, maker, roundsFor, sample, warm } from './day';
-import type { Crowd, Scored } from './kit';
+import { type Crowd, type Scored, plain } from './kit';
 import { db } from './store';
 
 export class Refused extends Error {}
@@ -333,8 +335,13 @@ function finishRound(p: Player, pl: Play, s: Scored, left: number): RoundResult 
 	return resultOf(id, playsOf(pl.day, p.id).find((x) => x.i === pl.i)!, pl.day, p.id);
 }
 
-export type Answered = { result: RoundResult; next?: RoundId; finish?: FinishInfo } | { retry: { base: number; you: string } };
-export function answer(p: Player, i: number, day: string, value: unknown, keep = false): Answered {
+export type Answered = { result: RoundResult; next?: RoundId; finish?: FinishInfo } | { retry: { base: number; you: string } } | { near: string[] };
+/** A misspelt answer, as it was probably meant (none, one, or two it could be). Not for real words: those are just other answers, and saying so would help. */
+function meant(r: DayRound, value: unknown): string[] {
+	const typed = typeof value === 'string' ? value.slice(0, 60).trim() : '';
+	return typed && !isWord(plain(typed)) ? (maker(r.id).near?.(r.secret, typed) ?? []) : [];
+}
+export function answer(p: Player, i: number, day: string, value: unknown, keep = false, sure = false): Answered {
 	const pl = openPlay(p, i, day), r = roundOf(pl);
 	const now = Date.now();
 	const left = Math.max(0, Math.min(1, (pl.ends_at - now) / (info(r.id).seconds * 1000)));
@@ -346,6 +353,13 @@ export function answer(p: Player, i: number, day: string, value: unknown, keep =
 	} else {
 		// Far too late (the page was closed, say): nothing was answered.
 		const late = now > pl.ends_at + GRACE;
+		// "Did you mean…?", once a round. With the clock run out there's no asking: it's taken as meant.
+		const better = late || sure ? [] : meant(r, value);
+		if (better.length && now >= pl.ends_at - 400) value = better[0];
+		else if (better.length && !pl.steps) {
+			db().prepare("UPDATE bs_plays SET steps = '[]' WHERE day = ? AND player = ? AND i = ?").run(day, p.id, i);
+			return { near: better };
+		}
 		s = maker(r.id).score(r.secret, late ? undefined : value, { left, crowd: crowdOf(day, i), pub: r.pub, steps: stepsOf(pl) });
 		if (pl.card === 'second' && !first && s.base < 100 && !late) {
 			db().prepare('UPDATE bs_plays SET first = ?, ends_at = ? WHERE day = ? AND player = ? AND i = ?').run(JSON.stringify({ s, left }), now, day, p.id, i);
@@ -358,6 +372,13 @@ export function answer(p: Player, i: number, day: string, value: unknown, keep =
 	}
 	const result = finishRound(p, pl, s, frac);
 	return { result, next: roundsFor(day)[i + 1]?.id, finish: i === PER_DAY - 1 ? finishDay(p, day) : undefined };
+}
+/** A player says there's a mistake in a question of a round they've finished (`n`: which one). */
+export function flag(p: Player, i: number, day: string, n: number) {
+	const pl = playsOf(day, p.id).find((x) => x.i === i && x.done_at);
+	if (!pl) throw new Refused('Finish the round first.');
+	const r = roundOf(pl), keys = r.key.split('+');
+	report(r.id, keys[n] ?? keys[0], p.id);
 }
 /** One guess, in a round played a guess at a time. */
 export function step(p: Player, i: number, day: string, input: unknown): { step: unknown } {
@@ -603,6 +624,7 @@ export const bench = {
 		}
 		return out;
 	},
+	near: (id: RoundId, seed: string, value: unknown) => meant(sample(id, seed), value),
 	answer(id: RoundId, seed: string, value: unknown, left: number): RoundResult {
 		const r = sample(id, seed), m = maker(id);
 		const steps = m.step ? bench.steps(id, seed, Array.isArray(value) ? value : []) : undefined;

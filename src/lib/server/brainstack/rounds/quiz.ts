@@ -1,5 +1,6 @@
 // Quick questions: science, pop culture, the date in history, languages, sentences, logos and memes.
 // All of them are a handful of questions with options, marked together at the end.
+import { all as bank, extra } from '../bank';
 import BIRTHS from '../data/births.json';
 import HISTORY from '../data/history.json';
 import LOGOS from '../data/logos.json';
@@ -95,7 +96,7 @@ export const quiz: Makers = {
 	lab: {
 		make(r, used) {
 			const asks = r.shuffle(Object.keys(LAB) as Field[]).map((f): Ask => {
-				const [q, right, ...wrong] = fresh(r, LAB[f], (x) => hash(x[0]), used);
+				const [q, right, ...wrong] = fresh(r, bank(`lab:${f}`, LAB[f]), (x) => hash(x[0]), used);
 				return { q, right, wrong, key: hash(q), show: { tag: f } };
 			});
 			return askAll(r, asks);
@@ -115,7 +116,7 @@ export const quiz: Makers = {
 	},
 	sorting: {
 		make(r, used) {
-			const g = fresh(r, GROUPS, (x) => hash(x.q), used);
+			const g = fresh(r, bank('groups', GROUPS), (x) => hash(x.q), used);
 			const each = g.items.map((list) => r.shuffle(list.split(', ')));
 			// A fair share from each group, then whatever makes eight.
 			const some = each.flatMap((list, k) => list.slice(0, 2).map((name) => ({ name, k }))), more = r.shuffle(each.flatMap((list, k) => list.slice(2).map((name) => ({ name, k }))));
@@ -129,14 +130,14 @@ export const quiz: Makers = {
 		make(r, used) {
 			// Two from each shelf; now and then one of the games is Pokémon.
 			const poke = r.chance(0.4) ? unused(r, POKEMON, (x) => hash(x[0]), used, 1) : [];
-			const asks = SHELVES.flatMap((s) => [...(s === 'Games' ? poke : []), ...unused(r, POP[s], (x) => hash(x[0]), used, s === 'Games' ? 2 - poke.length : 2)].map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: s } })));
+			const asks = SHELVES.flatMap((s) => [...(s === 'Games' ? poke : []), ...unused(r, bank(`pop:${s}`, POP[s]), (x) => hash(x[0]), used, s === 'Games' ? 2 - poke.length : 2)].map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: s } })));
 			return askAll(r, r.shuffle(asks));
 		},
 		...four
 	},
 	flicks: {
 		make(r, used) {
-			const all = (Object.keys(FLICKS) as (keyof typeof FLICKS)[]).flatMap((kind) => FLICKS[kind].map(([em, name]) => ({ em, name, kind })));
+			const all = (Object.keys(FLICKS) as (keyof typeof FLICKS)[]).flatMap((kind) => bank(`flicks:${kind}`, FLICKS[kind]).map(([em, name]) => ({ em, name, kind })));
 			const asks = unused(r, all, (x) => hash(x.name), used, 5).map((x): Ask => ({ right: x.name, wrong: decoys(r, x, all), key: hash(x.name), show: { emoji: x.em, tag: x.kind[0].toUpperCase() + x.kind.slice(1) } }));
 			return askAll(r, asks, { q: 'What’s the title?' });
 		},
@@ -144,7 +145,7 @@ export const quiz: Makers = {
 	},
 	whoseworld: {
 		make(r, used) {
-			const asks = SHELVES.flatMap((s) => unused(r, CAST[s], (x) => hash(x[0]), used, 2).map(([who, right]): Ask => ({ q: who, right, wrong: r.sample(CAST[s].map((x) => x[1]).filter((t) => t !== right), 3), key: hash(who), show: { tag: ONE[s] } })));
+			const asks = SHELVES.flatMap((s) => unused(r, bank(`cast:${s}`, CAST[s]), (x) => hash(x[0]), used, 2).map(([who, right]): Ask => ({ q: who, right, wrong: r.sample([...new Set(bank(`cast:${s}`, CAST[s]).map((x) => x[1]))].filter((t) => t !== right), 3), key: hash(who), show: { tag: ONE[s] } })));
 			return askAll(r, r.shuffle(asks), { q: 'Where do you know them from?' });
 		},
 		...four
@@ -159,7 +160,7 @@ export const quiz: Makers = {
 	},
 	oddword: {
 		make(r, used) {
-			const asks = unused(r, ODD, (x) => hash(x[0]), used, 6).map(([right, wrong, info]): Ask => ({ right, wrong, info, key: hash(right) }));
+			const asks = unused(r, bank('odd', ODD), (x) => hash(x[0]), used, 6).map(([right, wrong, info]): Ask => ({ right, wrong, info, key: hash(right) }));
 			return askAll(r, asks, { q: 'Which is the odd one out?' });
 		},
 		...four
@@ -167,7 +168,7 @@ export const quiz: Makers = {
 	translate: {
 		make(r, used) {
 			const asks = r.sample(Object.keys(PHRASES), 6).map((lang): Ask => {
-				const [word, right, ...wrong] = fresh(r, PHRASES[lang], (x) => hash(lang + x[0]), used);
+				const [word, right, ...wrong] = fresh(r, [...PHRASES[lang], ...extra<[string, string, string, string, string, string]>('phrases').filter((x) => x[0] === lang).map(([, ...x]) => x)], (x) => hash(lang + x[0]), used);
 				return { right, wrong, key: hash(lang + word), show: { big: word, tag: lang } };
 			});
 			return askAll(r, asks, { q: 'What does it mean?' });
@@ -176,7 +177,7 @@ export const quiz: Makers = {
 	},
 	fillin: {
 		make(r, used) {
-			const asks = unused(r, GAPS, (x) => hash(x[0]), used, 6).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q) }));
+			const asks = unused(r, bank('gaps', GAPS), (x) => hash(x[0]), used, 6).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q) }));
 			return askAll(r, asks);
 		},
 		...four

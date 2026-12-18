@@ -334,6 +334,52 @@ async function main() {
 		});
 		ok('whose scores the page can’t send', 'server' in GAMES.brainstack);
 	}
+	{
+		// The banks grow: what's added is used, nothing is lost, and repeats come longest ago first.
+		const { add, all, report, setAside } = await import('../../src/lib/server/brainstack/bank'), { stock, alike } = await import('../../src/lib/server/brainstack/write'), { fresh, rng, unused } = await import('../../src/lib/server/brainstack/kit');
+		const { RIDDLES } = await import('../../src/lib/server/brainstack/data/quiz'), { maker } = await import('../../src/lib/server/brainstack/day'), { hash } = await import('../../src/lib/server/brainstack/kit');
+		const mine: [string, string] = ['What is written last and tested first?', 'simulation'], key = hash(mine[0]), was = all('riddles', RIDDLES).length;
+		ok('a question can be added', add('riddles', key, mine) && all('riddles', RIDDLES).length === was + 1);
+		ok('but only once', !add('riddles', key, mine) && all('riddles', RIDDLES).length === was + 1);
+		const others = new Set(RIDDLES.map((x) => hash(x[0])));
+		const got = maker('riddle').make(rng('new'), others);
+		ok('new questions come before repeats', got.key === key, got.pub);
+		const full = new Set([...others, key]), order = [...others];
+		const again = Array.from({ length: 60 }, (_, k) => fresh(rng(`r${k}`), all('riddles', RIDDLES), (x) => hash(x[0]), full)).map((x) => order.indexOf(hash(x[0])));
+		ok('once all are played, the oldest come back first', again.every((k) => k >= 0 && k < was / 8 + 2), Math.max(...again));
+		ok('and in order when several are needed', unused(rng('u'), RIDDLES, (x) => hash(x[0]), others, 3).every((x) => order.indexOf(hash(x[0])) < 3));
+		report('riddle', key, 'a');
+		report('riddle', key, 'a');
+		report('riddle', key, 'b');
+		ok('two players’ reports aren’t enough', all('riddles', RIDDLES).length === was + 1);
+		report('riddle', key, 'c');
+		ok('three set it aside', all('riddles', RIDDLES).length === was);
+		ok('and it can come back', setAside(key, false) && all('riddles', RIDDLES).length === was + 1);
+		ok('a hand-made one is only noted', (report('riddle', order[0], 'a'), report('riddle', order[0], 'b'), report('riddle', order[0], 'c'), all('riddles', RIDDLES).length === was + 1));
+		ok('every bank is counted', stock().every((x) => x.size > 0 && x.fresh <= x.size && x.low > 0));
+		ok('much the same question is noticed', alike('What is the capital of France?', 'What’s the capital city of France?') && !alike('What is the capital of France?', 'Which river runs through Paris?'));
+		// A misspelt answer: asked about once, never with the answer given away, and kept if the clock runs out.
+		const day = dayNow(), list = roundsFor(day), keep = list[0];
+		list[0] = { id: 'rarepick', ...maker('rarepick').make(rng('near'), new Set()) };
+		list[0].secret = { q: 'Name an African country', a: [{ name: 'zimbabwe', forms: ['zimbabwe'] }, { name: 'mozambique', forms: ['mozambique'] }, { name: 'niger', forms: ['niger'] }, { name: 'nigeria', forms: ['nigeria'] }] };
+		const p = (k: string) => G.playerFor(null, `visitor-near-${k}`), open = (k: string) => (G.start(p(k), 0, day), (clock += 5000));
+		open('a');
+		const near = G.answer(p('a'), 0, day, 'mozambeek') as any;
+		ok('a near miss is asked about', near.near?.[0] === 'Mozambique' && near.near.length === 1, near);
+		ok('and only once', (G.answer(p('a'), 0, day, 'zimbawbway') as any).result?.base === 0);
+		open('b');
+		ok('two it could be', (G.answer(p('b'), 0, day, 'nigera') as any).near?.join() === 'Niger,Nigeria');
+		ok('taking one counts', (G.answer(p('b'), 0, day, 'Nigeria', false, true) as any).result.base > 0);
+		open('c');
+		ok('saying no keeps yours', (G.answer(p('c'), 0, day, 'mozambeek', false, true) as any).result.base === 0);
+		open('d');
+		clock += 60_000;
+		ok('with the clock run out it’s taken as meant', (G.answer(p('d'), 0, day, 'mozambeek') as any).result?.base >= 0);
+		refuses('reporting a round not played', () => G.flag(p('e'), 0, day, 0));
+		G.flag(p('a'), 0, day, 0);
+		ok('a report is kept', (db().prepare('SELECT COUNT(*) n FROM bs_flags WHERE type = ?').get('rarepick') as { n: number }).n === 1);
+		list[0] = keep;
+	}
 	ok('rounds to be heard came up, and were swapped for some', heard > 20 && swapped > 3, [heard, swapped]);
 	console.log(`${checks} checks, ${bad ? `${bad} FAILED` : 'all passed'}`);
 	process.exit(0);

@@ -1,9 +1,10 @@
 // Words: letters, ladders, grids, links and rhymes.
 import { BANNED_STEMS, BANNED_WORDS } from '$lib/server/profanity';
+import { all } from '../bank';
 import { LINKER } from '../data/knowledge';
 import RHYMES from '../data/rhymes.json';
 import WORDS from '../data/words.json';
-import { type Crowd, type Makers, type Rng, answers, cap, clamp, fresh, hash, list, match, plain, text } from '../kit';
+import { type Crowd, type Makers, type Rng, answers, cap, clamp, fresh, hash, list, match, nearly, plain, text } from '../kit';
 
 /** Every word, with how common it is (10 = everyday, 90 = dictionaries only). */
 let tiers: Map<string, number> | null = null;
@@ -13,9 +14,11 @@ const dict = () => {
 	for (const [t, ws] of Object.entries(WORDS as Record<string, string>)) for (const w of ws.split(' ')) tiers.set(w, Number(t));
 	return tiers;
 };
+/** In the dictionary. */
+export const isWord = (w: string) => dict().has(w);
 const rude = (w: string) => BANNED_WORDS.includes(w) || BANNED_STEMS.some((s) => s.length >= 4 && w.includes(s));
 /** Fine to show people: common enough to know, and clean. */
-const nice = (w: string, max = 50) => (dict().get(w) ?? 99) <= max && !rude(w);
+export const nice = (w: string, max = 50) => (dict().get(w) ?? 99) <= max && !rude(w);
 
 const count = (w: string) => {
 	const c: Record<string, number> = {};
@@ -249,7 +252,7 @@ export const words: Makers = {
 	},
 	linker: {
 		make(r, used) {
-			const [w, c] = fresh(r, LINKER, (x) => hash(x.join()), used);
+			const [w, c] = fresh(r, all('linker', LINKER), (x) => hash(x.join()), used);
 			return { key: hash(`${w},${c}`), pub: { words: c.split(', '), place: 'One word' }, secret: { w, c: c.split(', ') } };
 		},
 		score(s: { w: string; c: string[] }, answer) {
@@ -257,6 +260,7 @@ export const words: Makers = {
 			const ok = match(typed, answers(s.w)) === 0;
 			return { base: ok ? 100 : 0, you: cap(typed) || 'No answer', best: cap(s.w), reveal: { links: s.c } };
 		},
+		near: (s: { w: string }, typed) => nearly(typed, answers(s.w)).map(() => cap(s.w)),
 		hint: (s: { w: string }) => `It has ${s.w.length} letters and starts with ${s.w[0].toUpperCase()}.`
 	},
 	rhyme: {

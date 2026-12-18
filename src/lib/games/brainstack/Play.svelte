@@ -10,6 +10,7 @@
 	import Hand from './Hand.svelte';
 	import { gameAudio } from '$lib/games/audio.svelte';
 	import { playNotes } from './listen';
+	import Report from './Report.svelte';
 	import { ApiError, type Settings, buzz, post } from './api';
 	import { CAPSTONE_WORTH, CARDS, FAMILIES, PER_DAY, type Card, type FinishInfo, type RoundId, type RoundResult, type StartedRound, type Today, type Ui, info, needsSound, tierFor } from './types';
 	import type { RoundProps } from './rounds/round';
@@ -60,6 +61,8 @@
 	const UIS: Record<Ui, Component<RoundProps>> = {
 		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, hanoi: Hanoi, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp
 	};
+	/** Rounds of questions, where there could be a mistake to report. */
+	const ASKED = new Set<RoundId>(['lab', 'popquiz', 'facts', 'closest', 'crowdmind', 'rarepick', 'chartyear', 'whosang', 'emojihits', 'flicks', 'whoseworld', 'fillin', 'oddword', 'translate', 'riddle', 'linker', 'news', 'sortit', 'sorting', 'onthisday']);
 	/** These finish by themselves, so there's nothing to lock in. */
 	const SELF = new Set<Ui>(['tiles', 'reflex', 'snip', 'maze', 'steady', 'countup', 'echo', 'tapback']);
 
@@ -171,19 +174,27 @@
 	/** Three, two, one. */
 	const count = $derived(round ? Math.max(1, Math.min(3, Math.ceil((round.endsAt - now - skew - round.seconds * 1000) / 620))) : 3);
 
-	async function submit(v?: unknown, keep = false) {
+	/** A misspelt answer, as the server thinks it was meant: "Did you mean…?" */
+	let maybe = $state<string[]>([]);
+	async function submit(v?: unknown, keep = false, sure = false) {
 		if (phase !== 'live' && !(keep && phase === 'retry')) return;
 		if (v !== undefined) value = v;
+		// The clock ran out on the question: what was meant is what counts.
+		if (maybe.length && !sure) value = maybe[0];
+		maybe = [];
 		const frac = left;
 		phase = 'sending';
 		sfx('lock');
 		for (let tries = 0; ; tries++) {
 			try {
 				if (bench) {
-					const r = (await post<{ result: RoundResult }>('bench', { ...bench, value: value ?? null, left: frac })).result;
+					const got = await post<{ result: RoundResult } | { near: string[] }>('bench', { ...bench, value: value ?? null, left: frac, sure });
+					if ('near' in got) return ask(got.near);
+					const r = got.result;
 					return show(round?.card === 'double' ? { ...r, score: r.score * 2, card: 'double' } : r);
 				}
-				const r = await post<{ result: RoundResult; next?: RoundId; finish?: FinishInfo } | { retry: { base: number; you: string } }>('answer', { i, day: t.day, value: value ?? null, keep });
+				const r = await post<{ result: RoundResult; next?: RoundId; finish?: FinishInfo } | { retry: { base: number; you: string } } | { near: string[] }>('answer', { i, day: t.day, value: value ?? null, keep, sure });
+				if ('near' in r) return ask(r.near);
 				if ('retry' in r) {
 					retry = r.retry;
 					phase = 'retry';
@@ -201,6 +212,12 @@
 				return;
 			}
 		}
+	}
+	/** Back to the round, with the question over it. */
+	function ask(near: string[]) {
+		maybe = near;
+		phase = 'live';
+		sfx('tick2');
 	}
 	/** How big a celebration it earned. */
 	let party = $state<0 | 1 | 2 | 3 | 4>(0);
@@ -302,7 +319,11 @@
 	const testSound = () => playNotes([[60, 0, 220], [64, 230, 220], [67, 460, 220], [72, 690, 500]]);
 	function onKey(e: KeyboardEvent) {
 		if (!active || e.key !== 'Enter' || e.repeat) return;
-		if (phase === 'ready') {
+		if (maybe.length && phase === 'live') {
+			if (e.target instanceof HTMLButtonElement) return;
+			e.preventDefault();
+			void submit(maybe[0], false, true);
+		} else if (phase === 'ready') {
 			if (e.target instanceof HTMLButtonElement) return;
 			e.preventDefault();
 			void begin();
@@ -376,7 +397,7 @@
 		{#if round.hint && phase !== 'result'}<p class="hint"><Icon name="hint" size={18} /> {round.hint}</p>{/if}
 		<div class="body" class:over={phase === 'result'}>
 			{#key go}
-				<Round puzzle={round.puzzle} id={round.id} {result} live={phase === 'live'} {left} {leftMs} {sfx} set={(v, ok = true) => ((value = v), (ready = ok), (sure = false))} submit={(v) => void submit(v)} steps={round.steps ?? []} {step} act={(a) => (action = a)} check={round.card === 'peek' && (round.peeks ?? 0) > 0 && phase === 'live' ? { left: round.peeks!, run: check } : null} />
+				<Round puzzle={round.puzzle} id={round.id} {result} live={phase === 'live'} {left} {leftMs} {sfx} set={(v, ok = true) => ((value = v), (ready = ok), (sure = false), (maybe = []))} submit={(v) => void submit(v)} steps={round.steps ?? []} {step} act={(a) => (action = a)} check={round.card === 'peek' && (round.peeks ?? 0) > 0 && phase === 'live' ? { left: round.peeks!, run: check } : null} />
 			{/key}
 		</div>
 		{#if phase === 'result' && result}
@@ -395,6 +416,15 @@
 					{#if !bench}<div class="tower"><Stack lineup={t.lineup} results={t.results} skin={t.me.skin} drop={i} width={92} /></div>{/if}
 				</div>
 				<button class="btn wide" onclick={onnext}>{bench ? 'Done' : cap ? 'See where you finished' : 'Next round'}</button>
+				{#if ASKED.has(round.id)}<Report puzzle={round.puzzle} {i} day={t.day} bench={!!bench} {sfx} />{/if}
+			</div>
+		{:else if maybe.length}
+			<div class="maybe" role="alertdialog" aria-label="Did you mean {maybe.join(' or ')}?">
+				<p>Did you mean {#each maybe as m, k (m)}{k ? ' or ' : ''}<b>{m}</b>{/each}?</p>
+				<div class="pair">
+					{#each maybe as m (m)}<button class="btn" onclick={() => submit(m, false, true)}>{maybe.length > 1 ? m : 'Yes, use that'}</button>{/each}
+					<button class="btn plain" onclick={() => submit(undefined, false, true)}>{maybe.length > 1 ? 'Neither' : 'No, keep mine'}</button>
+				</div>
 			</div>
 		{:else}
 			<div class="foot">
@@ -647,6 +677,28 @@
 		display: flex;
 		gap: 12px;
 		margin-top: 8px;
+	}
+	.maybe {
+		flex: none;
+		width: min(calc(100% - 24px), 596px);
+		margin: 0 auto 14px;
+		padding: 14px 16px 16px;
+		border-radius: 20px;
+		border: 2px solid var(--key);
+		background: var(--panel-2);
+		text-align: center;
+		animation: rise 0.2s ease-out both;
+	}
+	.maybe p {
+		font-size: 18px;
+	}
+	.maybe .btn {
+		flex: 1;
+		padding: 0 10px 4px;
+		white-space: nowrap;
+	}
+	.maybe .plain {
+		--c: var(--quiet);
 	}
 	.start {
 		padding-top: 4px;

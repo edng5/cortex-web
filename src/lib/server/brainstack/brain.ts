@@ -1,0 +1,69 @@
+// What Brainstack uses to write questions by itself: asking Gemini (with the same key and model as
+// Cortex), and the checks every question has to pass, since nobody reads them before they're played.
+import { BANNED_STEMS, BANNED_WORDS } from '$lib/server/profanity';
+
+export interface Brain { key: string; model: string }
+/** A question with four options, and the sentence that proves the answer. */
+export interface Sourced { q: string; options: string[]; right: number; source: string }
+
+/** Lower case, no accents or punctuation, with a space at each end (so whole words can be looked for). */
+export const flat = (s: string) => ` ${s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’'`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+/** Things a light daily puzzle leaves alone, however well known. */
+const GRIM = /\b(kill(s|ed|ing)?|dead|death|die[sd]?|dying|deadly|fatal\w*|murder\w*|assassin\w*|massacre\w*|genocid\w*|war|wars|wartime|warfare|battle\w*|invasion|invade[sd]?|airstrikes?|strikes? on|missiles?|bomb\w*|explosion|shooting\w*|gunm[ae]n|shot|stabb\w*|attack\w*|terror\w*|hostage\w*|kidnap\w*|abduct\w*|rape\w*|sexual\w*|abus\w*|assault\w*|arrest\w*|convict\w*|sentenced|prison\w*|jail\w*|indict\w*|trial|guilty|lawsuit|crash\w*|collision|derail\w*|capsiz\w*|earthquakes?|floods?|flooding|landslides?|wildfires?|hurricane|cyclone|typhoon|tornado|famine|outbreak|epidemic|casualt\w*|injur\w*|wounded|victims?|missing|suicide|coup|militants?|militia|troops|rebels?|insurgen\w*|cartel|drug traffick\w*|protest\w*|riots?|impeach\w*|election\w*|referendum|prime minister|president|parliament\w*|opposition|far-right|far-left|abortion|sex|semen|sperm\w*|genital\w*|gonads?|testic\w*|penis\w*|vagin\w*|hymen|menstru\w*|orgasm\w*|porn\w*|erotic\w*)\b/i;
+/** The first such word in a text, if any. (Titles that only sound it are fine.) */
+export const grim = (s: string): string | null => s.replace(/\b(star wars|god of war|gears of war|war and peace|the war of the worlds)\b/gi, ' ').match(GRIM)?.[0] ?? null;
+export const rude = (s: string) => {
+	const words = flat(s).trim().split(' ');
+	return words.some((w) => BANNED_WORDS.includes(w) || BANNED_STEMS.some((b) => b.length >= 4 && w.includes(b)));
+};
+/** What's wrong with a question, or null if nothing is. */
+export function problem(x: Sourced, notes: string): string | null {
+	if (typeof x?.q !== 'string' || typeof x.source !== 'string' || !Array.isArray(x.options) || x.options.some((o) => typeof o !== 'string')) return 'not a question';
+	const opts = x.options.map(flat);
+	if (x.options.length !== 4 || new Set(opts).size !== 4 || opts.some((o) => !o.trim())) return 'needs four different options';
+	if (!Number.isInteger(x.right) || x.right < 0 || x.right > 3) return 'no right answer marked';
+	if (x.q.length < 20 || x.q.length > 170 || !x.q.trim().endsWith('?')) return 'too long, too short or not a question';
+	if (x.options.some((o) => o.length > 44)) return 'an option is too long';
+	const src = flat(x.source), right = opts[x.right];
+	if (src.trim().length < 30 || !flat(notes).includes(src.trim())) return 'its sentence isn’t in the notes';
+	if (!src.includes(right)) return 'the answer isn’t in its sentence';
+	if (opts.some((o, i) => i !== x.right && src.includes(o))) return 'a wrong answer is in its sentence too';
+	if (flat(x.q).includes(right)) return 'the question gives the answer away';
+	const all = `${x.q} ${x.options.join(' ')} ${x.source}`;
+	const bad = grim(all);
+	if (bad) return `not for this game (${bad})`;
+	if (rude(all)) return 'a rude word';
+	return null;
+}
+
+/** Ask for an answer in a set shape. (Through Gemini, like Cortex, with the same key and model.) */
+export async function ask<T>(b: Brain, system: string, text: string, item: object): Promise<T[]> {
+	const send = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${b.model}:generateContent`, {
+		method: 'POST',
+		headers: { 'Content-Type': 'application/json', 'x-goog-api-key': b.key },
+		body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: { type: 'ARRAY', items: item } } }),
+		signal: AbortSignal.timeout(150_000)
+	}).catch(() => null);
+	let res = await send();
+	// Too busy: worth waiting for, since nobody is.
+	for (const secs of [10, 30, 60, 120, 240]) {
+		if (res && res.status !== 429 && res.status < 500) break;
+		await new Promise((ok) => setTimeout(ok, secs * 1000));
+		res = await send();
+	}
+	if (!res?.ok) throw new Error(`Gemini ${res ? `answered ${res.status}` : 'took too long'}`);
+	const out = ((await res.json()).candidates?.[0]?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('');
+	const got = JSON.parse(out);
+	return Array.isArray(got) ? got : [];
+}
+
+/** Ask Wikipedia for something. When it's busy it says so, sometimes with a 200, and it's worth waiting for. */
+export async function wiki(q: Record<string, string>): Promise<any> { // eslint-disable-line @typescript-eslint/no-explicit-any
+	for (let i = 0; i < 6; i++) {
+		const r = await fetch('https://en.wikipedia.org/w/api.php?' + new URLSearchParams({ format: 'json', formatversion: '2', action: 'query', redirects: '1', ...q }), { headers: { 'user-agent': 'daily-puzzle-data/1.0' }, signal: AbortSignal.timeout(20_000) }).catch(() => null);
+		const d = r?.ok ? await r.json().catch(() => null) : null;
+		if (d && !d.error) return d;
+		await new Promise((ok) => setTimeout(ok, 5000 * (i + 1)));
+	}
+	throw new Error('Wikipedia isn’t answering');
+}

@@ -7,9 +7,10 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { ROUNDS, type RoundId } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
-import { Refused, addFriend, again, answer, bench, boards, mayPic, openPack, peek, playerFor, profile, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { Refused, addFriend, again, answer, bench, boards, flag, mayPic, openPack, peek, playerFor, profile, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
 import { geminiModel } from '$lib/server/gemini';
 import { keepNews } from '$lib/server/brainstack/news';
+import { keepBanks } from '$lib/server/brainstack/write';
 import { picIds } from '$lib/server/brainstack/rounds/places';
 import { logoIds } from '$lib/server/brainstack/rounds/quiz';
 import { clipIds } from '$lib/server/brainstack/rounds/sound';
@@ -32,8 +33,11 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 	}
 	setHeaders({ 'cache-control': 'no-store' });
 	if (params.action === 'today') {
-		// This Week's questions look after themselves (BRAINSTACK_NEWS=0 stops new ones being written).
-		if (env.BRAINSTACK_NEWS !== '0') keepNews(env.GEMINI_API_KEY ? { key: env.GEMINI_API_KEY, model: geminiModel() } : null);
+		// The questions look after themselves: This Week's every few days, the other banks as they run
+		// low (BRAINSTACK_NEWS=0 and BRAINSTACK_WRITE=0 stop new ones being written).
+		const brain = env.GEMINI_API_KEY ? { key: env.GEMINI_API_KEY, model: geminiModel() } : null;
+		if (env.BRAINSTACK_NEWS !== '0') keepNews(brain);
+		if (env.BRAINSTACK_WRITE !== '0') keepBanks(brain);
 		return json(today(p));
 	}
 	if (params.action === 'boards') return json(boards(p));
@@ -48,14 +52,14 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!rateLimit(`brainstack:${p.id}`, 240, 5 * 60_000)) error(429, 'Too fast. Wait a moment.');
 	const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
 	const i = Number(b.i), day = String(b.day ?? '');
-	const round = ['start', 'answer', 'again', 'step', 'card', 'peek'].includes(params.action);
+	const round = ['start', 'answer', 'again', 'step', 'card', 'peek', 'flag'].includes(params.action);
 	if (round && (!Number.isInteger(i) || i < 0 || i > 5)) error(400, 'Which round?');
 	try {
 		switch (params.action) {
 			case 'start':
 				return json(start(p, i, day, b.quiet === true));
 			case 'answer':
-				return json(answer(p, i, day, b.value, b.keep === true));
+				return json(answer(p, i, day, b.value, b.keep === true, b.sure === true));
 			case 'again':
 				return json(again(p, i, day));
 			case 'step':
@@ -69,6 +73,9 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			case 'skin':
 				setSkin(p, String(b.id ?? ''));
 				return json({ ok: true });
+			case 'flag':
+				flag(p, i, day, Number(b.n) || 0);
+				return json({ ok: true });
 			case 'friend':
 				return json(addFriend(p, String(b.code ?? '')));
 			case 'bench': {
@@ -78,6 +85,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				const seed = String(b.seed ?? '1').slice(0, 20);
 				if (b.hint) return json({ hint: bench.hint(id, seed) });
 				if (Array.isArray(b.steps)) return json({ step: bench.steps(id, seed, b.steps).at(-1) });
+				const near = b.left !== undefined && b.sure !== true ? bench.near(id, seed, b.value) : [];
+				if (near.length) return json({ near });
 				return json(b.left === undefined ? bench.start(id, seed) : { result: bench.answer(id, seed, b.value, Number(b.left) || 0) });
 			}
 		}

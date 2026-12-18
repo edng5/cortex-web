@@ -1,7 +1,8 @@
 // Reasoning: gates and wires, reading a little program, AND/OR/NOT, the Tower of Hanoi, drawing the best
 // route, riddles.
+import { all } from '../bank';
 import { RIDDLES } from '../data/quiz';
-import { type Answer, type Ask, type Makers, type Rng, type SeriesSecret, answers, askAll, cap, clamp, fresh, hash, lastTwo, list, match, num, outOfFour, outOfTwo, scoreSeries, text } from '../kit';
+import { type Answer, type Ask, type Makers, type Rng, type SeriesSecret, answers, askAll, cap, clamp, fresh, hash, lastTwo, list, match, nearly, num, outOfFour, outOfTwo, scoreSeries, text } from '../kit';
 
 // ── Logic Gates: four switches, then two layers of gates. Every gate that's on has to be found. ──
 type Kind = 'AND' | 'OR' | 'XOR' | 'NOT';
@@ -302,7 +303,7 @@ export const reason: Makers = {
 	},
 	riddle: {
 		make(r, used) {
-			const [q, a] = fresh(r, RIDDLES, (x) => hash(x[0]), used);
+			const [q, a] = fresh(r, all('riddles', RIDDLES), (x) => hash(x[0]), used);
 			const word = a.split('/')[0];
 			return { key: hash(q), pub: { q, place: 'Your answer', clue: `Starts with ${word[0].toUpperCase()}, ${word.replace(/ /g, '').length} letters` }, secret: { a: answers(a) } };
 		},
@@ -310,6 +311,7 @@ export const reason: Makers = {
 			const typed = text(answer), right = match(typed, s.a) === 0;
 			return { base: right ? 100 : 0, you: cap(typed) || 'No answer', best: cap(s.a[0].name), reveal: {} };
 		},
+		near: (s: { a: Answer[] }, typed) => nearly(typed, s.a).map(() => cap(s.a[0].name)),
 		hint: (s: { a: Answer[] }) => `It goes ${s.a[0].name.replace(/[a-z]/gi, (c, i, w: string) => (i === 0 || w[i - 1] === ' ' || i % 3 === 2 ? c.toUpperCase() : '·'))}.`
 	}
 };

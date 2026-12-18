@@ -188,6 +188,16 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
   them or add your own.
 - **Packs**: one card a week for guests, three with an account, and a welcome pack of three the first time
   an account plays. `packSize` and `HAND_MAX` in `src/lib/games/brainstack/types.ts`.
+- **The question banks grow by themselves** (`src/lib/server/brainstack/write.ts`): when someone opens the
+  game and a bank is running low, the server writes a few more, checks them and keeps them in the database
+  (`bs_bank`), so nothing has to be pushed. At most one batch every two hours. Nothing is thrown away: old
+  questions come back, longest ago first, once everything newer has been played. `BRAINSTACK_WRITE=0` stops
+  it. Nobody reads the new ones first, so players can report a mistake; three reports set a written question
+  aside. `scripts/brainstack/bank.ts` shows how full each bank is, what's been written and what's been
+  reported. Not covered: Sort It and Sorting Lab (too open to argument to check this way) and everything
+  that needs pictures or recordings (logos, memes, sounds, tunes, photos).
+- **Typed answers** put small slips right by themselves. A bigger one is asked about once ("Did you mean…?"),
+  but never for a real word, so it can't give an answer away.
 - **Scores** come from the server only. Accounts' best day, best streak and monthly points in each category
   also go on the games menu's scoreboard.
 - **Content** is in `src/lib/server/brainstack/data`; the other scripts in `scripts/brainstack` say how

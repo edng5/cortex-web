@@ -83,15 +83,22 @@ export interface Maker<P = any, S = any> {
 	hint?(s: S, pub: P): string;
 	/** Crowd Peek: what an answer would be worth now. */
 	peek?(s: S, answer: string, crowd: Crowd): { ok: boolean; text: string };
+	/** Typed rounds: what a misspelling was probably meant to be, as it's shown (one answer, or two it could be). */
+	near?(s: S, typed: string): string[];
 	/** Not available yet (no content for it). */
 	ready?(): boolean;
 }
 export type Makers = Partial<Record<RoundId, Maker>>;
 
-/** One item not used lately, else the least recently used is fine (any). */
+/** These, the one played longest ago first. (`used` is in the order they were played.) */
+function oldest<T>(items: readonly T[], key: (t: T) => string, used: Set<string>): T[] {
+	const at = new Map([...used].map((k, i) => [k, i]));
+	return [...items].sort((a, b) => (at.get(key(a)) ?? -1) - (at.get(key(b)) ?? -1));
+}
+/** One that hasn't been played; or, once they all have, one of those played longest ago. */
 export function fresh<T>(r: Rng, items: readonly T[], key: (t: T) => string, used: Set<string>): T {
 	const left = items.filter((i) => !used.has(key(i)));
-	return r.pick(left.length ? left : items);
+	return r.pick(left.length ? left : oldest(items, key, used).slice(0, Math.max(1, Math.ceil(items.length / 8))));
 }
 
 /** Whether a round's pictures or recordings are on this machine (data/brainstack has to be shipped with the site). */
@@ -179,6 +186,32 @@ export function match(typed: string, among: Answer[]): number {
 	return best <= allow && !ties ? found : -1;
 }
 
+/** Roughly how it sounds, so "mozambeek" and "mozambique" come out the same. */
+const sound = (s: string) =>
+	s.replace(/ph/g, 'f').replace(/que?$/, 'k').replace(/qu/g, 'kw').replace(/ck|q|c(?=[aouklrt]|$)/g, 'k').replace(/c/g, 's').replace(/x/g, 'ks').replace(/z/g, 's').replace(/gh|h(?![aeiou])/g, '').replace(/ee|ea|ie|ei|y/g, 'i').replace(/oo|ou/g, 'u').replace(/(.)\1+/g, '$1').replace(/e$/, '');
+/**
+ * A misspelling too far out for `match` to put right by itself, but still plainly one of the answers:
+ * two letters out in a word of five or more, three in eight, four in twelve, or much the same out loud.
+ * Two answers if it's as near to both; none if it isn't near any, or is near too many.
+ */
+export function nearly(typed: string, among: Answer[]): number[] {
+	const t = plain(typed).replace(/ /g, '');
+	if (t.length < 5 || match(typed, among) >= 0) return [];
+	const allow = t.length >= 12 ? 4 : t.length >= 8 ? 3 : 2;
+	const far = among.map((a) =>
+		Math.min(
+			99,
+			...a.forms.map((f) => f.replace(/ /g, '')).filter((f) => f.length >= 5 && Math.abs(f.length - t.length) <= allow).map((f) => {
+				// (The same first letter counts for a lot: people rarely miss it.)
+				const d = edits(t, f, allow) + (f[0] === t[0] ? 0 : 1);
+				return d > allow && t.length >= 6 && edits(sound(t), sound(f), 1) <= 1 ? allow : d;
+			})
+		)
+	);
+	const best = Math.min(99, ...far), near = far.flatMap((d, k) => (d === best ? [k] : []));
+	return best <= allow && near.length <= 2 ? near : [];
+}
+
 // ── Several quick questions, marked together at the end ──
 export interface SeriesSecret { right: number[]; names: string[]; info?: (string | undefined)[] }
 export const scoreSeries = (s: SeriesSecret, answer: unknown, curve: (right: number, of: number) => number): Scored => {
@@ -198,10 +231,10 @@ export function askAll(r: Rng, asks: Ask[], more: Record<string, unknown> = {}):
 	const items = asks.map((a) => ({ ...(a.q ? { q: a.q } : {}), ...a.show, options: a.fixed ?? r.shuffle([a.right, ...a.wrong]) }));
 	return { key: asks.map((a) => a.key).join('+'), pub: { ...more, items }, secret: { right: asks.map((a, i) => items[i].options.indexOf(a.right)), names: [], info: asks.map((a) => a.info) } };
 }
-/** `n` not used lately, if there are enough of those. */
+/** `n` that haven't been played, made up with those played longest ago if there aren't enough. */
 export function unused<T>(r: Rng, items: readonly T[], key: (t: T) => string, used: Set<string>, n: number): T[] {
 	const left = r.shuffle(items.filter((i) => !used.has(key(i))));
-	return left.length >= n ? left.slice(0, n) : [...left, ...r.shuffle(items.filter((i) => used.has(key(i)))).slice(0, n - left.length)];
+	return left.length >= n ? left.slice(0, n) : [...left, ...oldest(items.filter((i) => used.has(key(i))), key, used).slice(0, n - left.length)];
 }
 /** Give away the last two. */
 export const lastTwo = (s: SeriesSecret, pub: { items: { options: string[] }[] }) => {
