@@ -126,6 +126,30 @@ export function db(): Database.Database {
 			at        INTEGER NOT NULL,
 			PRIMARY KEY (type, key, player)
 		);
+		CREATE TABLE IF NOT EXISTS bs_asks (
+			asker     TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			asked     TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			at        INTEGER NOT NULL,
+			state     TEXT NOT NULL DEFAULT 'open', -- 'no' once turned down, so it can't be sent again
+			PRIMARY KEY (asker, asked)
+		);
+		CREATE INDEX IF NOT EXISTS bs_asks_to ON bs_asks(asked, state);
+		CREATE TABLE IF NOT EXISTS bs_events (
+			id        INTEGER PRIMARY KEY AUTOINCREMENT,
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			kind      TEXT NOT NULL,            -- see events.ts
+			day       TEXT NOT NULL,
+			data      TEXT NOT NULL,            -- JSON
+			at        INTEGER NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS bs_events_player ON bs_events(player, id);
+		CREATE TABLE IF NOT EXISTS bs_reacts (
+			event     INTEGER NOT NULL REFERENCES bs_events(id) ON DELETE CASCADE,
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			emoji     TEXT NOT NULL,
+			at        INTEGER NOT NULL,
+			PRIMARY KEY (event, player)
+		);
 		CREATE TABLE IF NOT EXISTS bs_friends (
 			a         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
 			b         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -137,7 +161,20 @@ export function db(): Database.Database {
 	if (!cols.includes('steps')) d.exec('ALTER TABLE bs_plays ADD COLUMN steps TEXT'); // JSON: guesses so far
 	if (!cols.includes('quiet')) d.exec('ALTER TABLE bs_plays ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0'); // 1: the quiet round, for someone who can't listen
 	if (!cols.includes('family')) d.exec('ALTER TABLE bs_plays ADD COLUMN family TEXT'); // the round's category, for the category leaders
-	if (!(d.prepare('PRAGMA table_info(bs_players)').all() as { name: string }[]).some((c) => c.name === 'fresh_at')) d.exec('ALTER TABLE bs_players ADD COLUMN fresh_at INTEGER'); // when a Fresh Start last wiped the strengths graph
+	const who = (d.prepare('PRAGMA table_info(bs_players)').all() as { name: string }[]).map((c) => c.name);
+	if (!who.includes('fresh_at')) d.exec('ALTER TABLE bs_players ADD COLUMN fresh_at INTEGER'); // when a Fresh Start last wiped the strengths graph
+	if (!who.includes('pid')) {
+		d.exec('ALTER TABLE bs_players ADD COLUMN pid TEXT'); // the id other players see
+		d.exec('ALTER TABLE bs_players ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0'); // 1: only friends see their stats
+		d.exec('ALTER TABLE bs_players ADD COLUMN seen_at INTEGER'); // when they last looked at the feed
+		d.exec('ALTER TABLE bs_friends ADD COLUMN at INTEGER'); // when, on the list of whoever should be told
+		// The feed starts with what's been done already, badges and all.
+		for (const r of d.prepare("SELECT player, day, finished_at FROM bs_runs WHERE finished_at IS NOT NULL AND player LIKE 'u:%' ORDER BY finished_at").all() as { player: string; day: string; finished_at: number }[]) {
+			const badges = (d.prepare('SELECT badge FROM bs_badges WHERE player = ? AND day = ?').all(r.player, r.day) as { badge: string }[]).map((x) => x.badge);
+			if (badges.length) d.prepare("INSERT INTO bs_events (player, kind, day, data, at) VALUES (?, 'day', ?, ?, ?)").run(r.player, r.day, JSON.stringify({ badges }), r.finished_at);
+		}
+	}
+	d.exec('CREATE UNIQUE INDEX IF NOT EXISTS bs_players_pid ON bs_players(pid)');
 	ready = true;
 	return d;
 }

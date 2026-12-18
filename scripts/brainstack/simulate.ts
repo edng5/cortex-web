@@ -320,6 +320,97 @@ async function main() {
 	const fresh = G.playerFor({ id: 'new' }, 'visitor-guest-b');
 	ok('a new account takes over the guest’s cards', G.today(fresh).me.hand.length === 1, G.today(fresh).me.hand.length);
 	ok('and the guest is gone', !db().prepare('SELECT 1 FROM bs_players WHERE id = ?').get(g2.id));
+	// Friends by asking, other players' cards, the feed and its reactions.
+	{
+		const S = await import('../../src/lib/server/brainstack/social'), day = dayNow();
+		const pid = (i: number) => S.pidOf(me(i)), rel = (i: number, j: number) => S.person(me(i), pid(j)).relation, bell = (i: number) => G.today(me(i)).me.news;
+		const played = [1, 2, 3, 4, 6, 7].filter((i) => db().prepare("SELECT 1 FROM bs_events WHERE player = ? AND kind = 'day'").get(me(i).id));
+		ok('finishing with something to show is news', played.length >= 4, played);
+		const [a, b, c, e] = played;
+		for (const i of [a, b, c, e]) S.seen(me(i));
+		clock += 1000;
+		// (Friends made earlier by code would muddle it.)
+		db().exec('DELETE FROM bs_friends; DELETE FROM bs_asks');
+		ok('strangers to start with', rel(a, b) === 'none' && rel(b, a) === 'none' && rel(a, a) === 'you');
+		refuses('a guest looking at cards', () => S.person(G.playerFor(null, 'visitor-nosy'), pid(a)));
+		refuses('a guest asking', () => S.ask(G.playerFor(null, 'visitor-nosy'), pid(a)));
+		refuses('asking yourself', () => S.ask(me(a), pid(a)));
+		refuses('a player who isn’t there', () => S.person(me(a), 'nobody'));
+		refuses('an account’s real id', () => S.person(me(a), me(b).id));
+		ok('asking', S.ask(me(a), pid(b)).relation === 'asked' && rel(b, a) === 'asks' && bell(b) === 1 && bell(a) === 0, [rel(b, a), bell(b)]);
+		S.ask(me(a), pid(b));
+		ok('asking again changes nothing', bell(b) === 1 && S.feed(me(b)).asks.length === 1);
+		ok('it isn’t friends until they say so', !S.feed(me(a)).items.some((x) => !x.you) && rel(a, b) === 'asked');
+		refuses('accepting for someone else', () => S.reply(me(c), pid(a), true));
+		refuses('accepting what you asked yourself', () => S.reply(me(a), pid(b), true));
+		clock += 1000;
+		ok('accepting makes friends of both', S.reply(me(b), pid(a), true).relation === 'friend' && rel(a, b) === 'friend');
+		ok('the one who asked hears of it, and only them', bell(a) === 1 && bell(b) === 0 && S.feed(me(a)).fresh[0]?.kind === 'friend' && !S.feed(me(b)).fresh.length, [bell(a), bell(b)]);
+		S.seen(me(a));
+		ok('and the bell stops once it’s been looked at', bell(a) === 0);
+		// Turned down: not told, and can't keep asking.
+		S.ask(me(c), pid(a));
+		S.reply(me(a), pid(c), false);
+		ok('declining', bell(a) === 0 && rel(c, a) === 'asked' && rel(a, c) === 'none');
+		S.unfriend(me(c), pid(a));
+		S.ask(me(c), pid(a));
+		ok('a declined request can’t be sent again', bell(a) === 0 && !S.feed(me(a)).asks.length);
+		ok('but whoever declined can change their mind', S.ask(me(a), pid(c)).relation === 'asked' && S.reply(me(c), pid(a), true).relation === 'friend' && rel(a, c) === 'friend');
+		S.ask(me(b), pid(c));
+		ok('both asking settles it', S.ask(me(c), pid(b)).relation === 'friend');
+		S.ask(me(e), pid(b));
+		ok('a request can be taken back', bell(b) >= 1 && S.unfriend(me(e), pid(b)).relation === 'none' && !S.feed(me(b)).asks.length);
+		// Other players' cards.
+		const card = S.person(me(e), pid(a)) as any;
+		ok('anyone can see a card', !card.private && card.days > 0 && card.badges.length > 0 && Object.keys(card.families).length > 0 && card.recent.length > 0, card);
+		S.setPrivate(me(a), true);
+		const shut = S.person(me(e), pid(a)) as any, mate = S.person(me(b), pid(a)) as any;
+		ok('unless it’s private', shut.private && shut.days === undefined && shut.families === undefined && shut.badges === undefined && !mate.private && mate.days > 0, shut);
+		S.setPrivate(me(a), false);
+		// The feed.
+		const of = (i: number, j: number) => S.feed(me(i)).items.filter((x) => x.who.id === pid(j));
+		ok('friends’ news is there, and strangers’ isn’t', of(b, a).length > 0 && !of(b, e).length && of(b, b).length > 0);
+		ok('only what they’ve really done', of(b, a).every((x) => x.kind !== 'day' || x.shut || (x.total! >= 0 && !!x.grade)));
+		// Today's score waits until you've finished.
+		clock = Math.ceil(clock / 86_400_000) * 86_400_000 + 3_600_000;
+		const now = dayNow();
+		play(a, 1);
+		S; db().prepare("INSERT INTO bs_events (player, kind, day, data, at) VALUES (?, 'day', ?, '{}', ?)").run(me(a).id, now, clock);
+		const early = of(b, a)[0], own = of(a, a)[0];
+		ok('a friend’s score today stays shut until yours is in', early.shut === true && early.total === undefined && early.grade === undefined && own.total! > 0, early);
+		const before = (S.person(me(b), pid(a)) as any).recent.map((x: any) => x.day);
+		ok('on their card too', !before.includes(now));
+		play(b, 0.5);
+		const late = of(b, a)[0];
+		ok('then it’s there', !late.shut && late.total! > 0 && !!late.grade && (S.person(me(b), pid(a)) as any).recent[0].day === now, late);
+		// Reactions.
+		S.seen(me(a));
+		clock += 1000;
+		const ev = of(b, a)[0].id, seen = () => S.feed(me(a)).items.find((x) => x.id === ev)!.reacts;
+		S.react(me(b), ev, '🔥');
+		ok('a reaction shows, and rings the bell', seen()[0]?.emoji === '🔥' && seen()[0].n === 1 && bell(a) === 1 && S.feed(me(a)).fresh.some((x) => x.kind === 'react' && x.emoji === '🔥'), seen());
+		S.react(me(b), ev, '👏');
+		ok('one each: another takes its place', seen().length === 1 && seen()[0].emoji === '👏' && bell(a) === 1);
+		S.react(me(c), ev, '👏');
+		ok('they add up', seen()[0].n === 2 && seen()[0].names.length === 2 && S.feed(me(c)).items.find((x) => x.id === ev)!.reacts[0].mine);
+		S.react(me(b), ev, '👏');
+		ok('the same again takes it back', seen()[0].n === 1);
+		refuses('reacting to a stranger’s news', () => S.react(me(e), ev, '🔥'));
+		refuses('reacting to your own', () => S.react(me(a), ev, '🔥'));
+		refuses('a reaction that isn’t one', () => S.react(me(b), ev, 'boo'));
+		refuses('reacting to nothing', () => S.react(me(b), 999_999, '🔥'));
+		// Nothing sent out says who an account really is.
+		const sent = JSON.stringify([S.feed(me(a)), S.person(me(b), pid(a)), G.boards(me(a))]);
+		ok('accounts’ own ids never leave the server', !/"(id|player)":"u:/.test(sent) && !sent.includes(me(a).id) && !sent.includes(me(b).user_id!) && G.boards(me(a)).today.every((r) => !!r.id));
+		// Parting.
+		S.unfriend(me(a), pid(b));
+		ok('unfriending works both ways', rel(a, b) === 'none' && rel(b, a) === 'none' && !of(b, a).length && !of(a, b).length);
+		for (let i = 8; i < 33; i++) try { S.ask(me(e), pid(i)); } catch { /* at the limit */ }
+		refuses('asking the whole board', () => { for (let i = 33; i < 38; i++) S.ask(me(e), pid(i)); });
+		ok('podiums and promotions made the news', ['podium', 'league'].every((k) => !!db().prepare('SELECT 1 FROM bs_events WHERE kind = ?').get(k)), db().prepare('SELECT kind, COUNT(*) n FROM bs_events GROUP BY kind').all());
+		ok('pages go on from each other', (() => { const x = S.feed(me(c)), y = S.feed(me(c), x.items.at(-1)!.id); return !x.more || (y.items.length > 0 && y.items[0].id < x.items.at(-1)!.id); })());
+		void day;
+	}
 	// Starting over: everything before today goes, and today stays as it was played.
 	{
 		const who = [1, 2, 3].find((i) => (db().prepare('SELECT COUNT(*) n FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL').get(me(i).id) as { n: number }).n > 2)!, id = me(who).id, n = (sql: string) => (db().prepare(sql).get(id) as { n: number }).n;
@@ -330,6 +421,7 @@ async function main() {
 		ok('starting over: back to level 1', now.level === 1 && now.xp === 0 && now.skin === 'classic' && now.streak === Number(done) && now.best === Number(done), now);
 		ok('no badges, no graph, no history before today', !pr.badges.length && !Object.keys(pr.families).length && pr.days.length === Number(done) && pr.days.every((x) => x.day === day), pr);
 		ok('today’s stack stays, so it can’t be played twice', n(`SELECT COUNT(*) n FROM bs_plays WHERE player = ? AND day = '${day}'`) === today && n('SELECT COUNT(*) n FROM bs_plays WHERE player = ?') === today);
+		ok('their old news goes', !db().prepare('SELECT 1 FROM bs_events WHERE player = ? AND day < ?').get(id, day));
 		ok('cards and opened packs stay', now.hand.length === cards && n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?') === packs);
 		ok('scoreboard places go', done || !(getDb().prepare("SELECT COUNT(*) n FROM game_scores WHERE user_id = ? AND game = 'brainstack'").get(me(who).user_id) as { n: number }).n);
 		ok('nobody else is touched', JSON.stringify(db().prepare('SELECT player, total FROM bs_runs WHERE player <> ? ORDER BY day, player').all(id)) === others);
@@ -340,6 +432,7 @@ async function main() {
 	}
 	// Deleting an account takes its stacks with it.
 	getDb().prepare("DELETE FROM users WHERE id = 't5'").run();
+	ok('and its news, friends and reactions', ['bs_events', 'bs_reacts'].every((t) => !db().prepare(`SELECT 1 FROM ${t} WHERE player = 'u:t5'`).get()) && !db().prepare("SELECT 1 FROM bs_friends WHERE a = 'u:t5' OR b = 'u:t5'").get());
 	ok('deleting an account deletes its play', !(db().prepare("SELECT COUNT(*) n FROM bs_runs WHERE player = 'u:t5'").get() as { n: number }).n);
 	const odd = db().prepare("SELECT COUNT(*) n FROM bs_packs").get() as { n: number };
 	console.log('packs opened', odd.n);

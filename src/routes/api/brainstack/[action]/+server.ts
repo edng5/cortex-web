@@ -1,5 +1,5 @@
-// Brainstack's API: GET today, boards, profile, pic?id=…, clip?id=…; POST start, answer, again, step, card, fresh, restart, peek,
-// pack, skin, friend (and, while developing, bench). BRAINSTACK_OPEN=0 closes it, if it ever has to be.
+// Brainstack's API: GET today, boards, profile, feed, person?id=…, pic?id=…, clip?id=…; POST start, answer, again, step, card, fresh, restart, peek,
+// pack, skin, friend (and, for members and while developing, bench). BRAINSTACK_OPEN=0 closes it, if it ever has to be.
 import fs from 'node:fs';
 import path from 'node:path';
 import { error, json } from '@sveltejs/kit';
@@ -7,11 +7,12 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { ROUNDS, type RoundId } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
-import { Refused, addFriend, again, answer, bench, boards, flag, freshStart, mayPic, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { Refused, addFriend, again, answer, bench, boards, flag, freshStart, mayPic, notYet, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
 import { geminiModel } from '$lib/server/gemini';
 import { keepNews } from '$lib/server/brainstack/news';
 import { keepBanks } from '$lib/server/brainstack/write';
 import { captchaIds } from '$lib/server/brainstack/rounds/captcha';
+import { ask, feed, person, react, reply, seen, setPrivate, unfriend } from '$lib/server/brainstack/social';
 import { picIds } from '$lib/server/brainstack/rounds/places';
 import { logoIds } from '$lib/server/brainstack/rounds/quiz';
 import { clipIds } from '$lib/server/brainstack/rounds/sound';
@@ -28,7 +29,7 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 	const p = playerFor(locals.user, locals.visitorId, false);
 	if (params.action === 'pic' || params.action === 'clip') {
 		const id = url.searchParams.get('id') ?? '', sound = params.action === 'clip';
-		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id) || captchaIds.has(id)) || !(dev || mayPic(p, id))) error(404, 'Nothing by that name.');
+		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id) || captchaIds.has(id)) || !(dev || locals.user?.isMember || mayPic(p, id))) error(404, 'Nothing by that name.');
 		const file = path.resolve(process.cwd(), 'data/brainstack', sound ? `sounds/${id}.mp3` : `pics/${id}.jpg`);
 		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: { 'content-type': sound ? 'audio/mpeg' : 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
 	}
@@ -46,6 +47,14 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 	}
 	if (params.action === 'boards') return json(boards(p));
 	if (params.action === 'profile') return json(profile(p));
+	if (params.action === 'feed') return json(feed(p, Number(url.searchParams.get('before')) || undefined));
+	if (params.action === 'person') {
+		try {
+			return json(person(p, url.searchParams.get('id') ?? ''));
+		} catch (err) {
+			tell(err);
+		}
+	}
 	error(404, 'Not found.');
 };
 
@@ -88,12 +97,29 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			case 'flag':
 				flag(p, i, day, Number(b.n) || 0);
 				return json({ ok: true });
+			case 'ask':
+				return json(ask(p, String(b.id ?? '')));
+			case 'reply':
+				return json(reply(p, String(b.id ?? ''), b.yes === true));
+			case 'unfriend':
+				return json(unfriend(p, String(b.id ?? '')));
+			case 'react':
+				return json(react(p, Number(b.event) || 0, String(b.emoji ?? '')));
+			case 'seen':
+				seen(p);
+				return json({ ok: true });
+			case 'private':
+				setPrivate(p, b.on === true);
+				return json({ ok: true });
 			case 'friend':
 				return json(addFriend(p, String(b.code ?? '')));
 			case 'bench': {
-				if (!dev) break;
+				// Members may try any kind of round; everyone else gets the same answer as for a page that isn't there.
+				if (!dev && !locals.user?.isMember) break;
 				const id = String(b.id) as RoundId;
 				if (!(id in ROUNDS)) error(400, 'Which round?');
+				const wait = dev ? null : notYet(p, id);
+				if (wait) error(400, wait);
 				const seed = String(b.seed ?? '1').slice(0, 20);
 				if (b.hint) return json({ hint: bench.hint(id, seed) });
 				if (Array.isArray(b.steps)) return json({ step: bench.steps(id, seed, b.steps).at(-1) });

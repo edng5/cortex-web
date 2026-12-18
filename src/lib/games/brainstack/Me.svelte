@@ -7,7 +7,7 @@
 	import { ApiError, type Settings, get, post } from './api';
 	import { BADGES, FAMILY_IDS, type Family, type RoundId, SKINS, type Today, info } from './types';
 
-	let { t, settings, sfx, onsettings, onskin, onquit }: { t: Today; settings: Settings; sfx: (n: string) => void; onsettings: (s: Partial<Settings>) => void; onskin: () => Promise<void>; onquit: () => void } = $props();
+	let { t, settings, sfx, onsettings, onskin, onbench, onquit }: { t: Today; settings: Settings; sfx: (n: string) => void; onsettings: (s: Partial<Settings>) => void; onskin: () => Promise<void>; /** Members: to the page where any round can be tried. */ onbench?: () => void; onquit: () => void } = $props();
 	interface Profile { families: Partial<Record<Family, { avg: number; n: number }>>; kinds: { id: RoundId; avg: number; n: number }[]; days: { day: string; total: number; grade: string }[]; badges: { badge: string; day: string }[]; bestTotal: number; day: string; /** The day a Fresh Start wiped the graph, if one has. */ fresh: string | null }
 	let p = $state<Profile | null>(null);
 	let problem = $state('');
@@ -34,6 +34,11 @@
 		t.me.skin = id;
 		await post('skin', { id }).catch(() => {});
 		await onskin();
+	}
+	/** Kept on the server, not in this browser: it's about what others can see. */
+	async function hide(on: boolean) {
+		t.me.private = on;
+		await post('private', { on }).catch(() => (t.me.private = !on));
 	}
 	// Members can start over: everything but their cards, friends and today's stack.
 	let over = $state<'' | 'ask' | 'busy' | 'done'>('');
@@ -117,7 +122,9 @@
 			<h3>Settings</h3>
 			<label><input type="checkbox" checked={settings.light} onchange={(e) => onsettings({ light: e.currentTarget.checked })} /> Light background</label>
 			<label><input type="checkbox" checked={settings.calm} onchange={(e) => onsettings({ calm: e.currentTarget.checked })} /> Less movement</label>
+			{#if t.me.signedIn}<label><input type="checkbox" checked={t.me.private} onchange={(e) => void hide(e.currentTarget.checked)} /> Only friends can see my stats</label>{/if}
 			<p class="soft small">Animal silhouettes from PhyloPic (public domain). Objects from game-icons.net (CC BY 3.0). History from Wikipedia (CC BY-SA). Map from Natural Earth. Photos are credited as they appear.</p>
+			{#if onbench}<button class="btn plain" onclick={onbench}>Try any puzzle</button>{/if}
 			<button class="btn plain" onclick={onquit}>Leave Brainstack</button>
 		</section>
 	</div>

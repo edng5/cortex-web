@@ -5,8 +5,8 @@
 	import { ApiError, clock, get, post } from './api';
 	import { FAMILIES, type Family, LEAGUES, type Today } from './types';
 
-	let { t, sfx }: { t: Today; sfx: (n: string) => void } = $props();
-	interface Row { name: string; you: boolean; rank: number; total: number; grade?: string; card?: boolean; days?: number; move?: 'up' | 'down' | null; hidden?: boolean; streak?: number }
+	let { t, sfx, onperson }: { t: Today; sfx: (n: string) => void; /** Open a player's card. */ onperson: (id: string) => void } = $props();
+	interface Row { id?: string; name: string; you: boolean; rank: number; total: number; grade?: string; card?: boolean; days?: number; move?: 'up' | 'down' | null; hidden?: boolean; streak?: number }
 	interface Boards { today: Row[]; players: number; league: { name: string; tier: number; up: number; down: number; endsAt: number; rows: Row[] } | null; all: Row[]; friends: Row[]; families: { family: Family; rows: Row[]; you: { rank: number; total: number } | null }[]; code: string | null; done: boolean }
 	let b = $state<Boards | null>(null);
 	let tab = $state<'today' | 'best' | 'league' | 'friends' | 'all'>('today');
@@ -57,7 +57,7 @@
 						<h3><Icon name={f.family} size={18} /> {FAMILIES[f.family].name}</h3>
 						{#if f.rows.length}
 							<ol class="rows">
-								{#each f.rows as r, k (k)}<li class:you={r.you} class="r{r.rank}"><span class="rank num">{r.rank}</span><span class="who">{r.name}{#if r.you} (you){/if}</span><b class="num">{r.total.toLocaleString('en-US')}</b></li>{/each}
+								{#each f.rows as r, k (k)}<li><button class="row r{r.rank}" class:you={r.you} disabled={!r.id} onclick={() => onperson(r.id!)}><span class="rank num">{r.rank}</span><span class="who">{r.name}{#if r.you} (you){/if}</span><b class="num">{r.total.toLocaleString('en-US')}</b></button></li>{/each}
 							</ol>
 						{:else}<p class="soft small">Nobody yet. {t.me.signedIn ? 'Finish a stack to take the lead.' : 'Log in to the site and finish a stack to take the lead.'}</p>{/if}
 						{#if f.you}<p class="soft small">You’re number {f.you.rank.toLocaleString('en-US')} with {f.you.total.toLocaleString('en-US')}.</p>{/if}
@@ -67,14 +67,14 @@
 				<ol class="rows">
 					{#each rows as r, i (i)}
 						{#if tab === 'league' && b.league && i && r.move !== rows[i - 1].move && (r.move === 'down' || rows[i - 1].move === 'up')}<li class="cut" aria-hidden="true"></li>{/if}
-						<li class:you={r.you} class="r{r.rank}">
+						<li><button class="row r{r.rank}" class:you={r.you} disabled={!r.id} onclick={() => onperson(r.id!)}>
 							<span class="rank num">{r.rank}</span>
 							<span class="who">{r.name}{#if r.you} (you){/if}{#if r.card}<span class="used" title="Used a card"><Icon name="cards" size={15} /></span>{/if}</span>
 							{#if r.streak}<span class="soft small num fl"><Icon name="flame" size={15} />{r.streak}</span>{/if}
 							{#if r.days && tab !== 'today'}<span class="soft small num">{r.days} day{r.days === 1 ? '' : 's'}</span>{/if}
 							{#if r.hidden}<span class="soft small">played</span>{:else if tab === 'friends' && !r.total}<span class="soft small">{b.done ? 'not yet' : '–'}</span>{:else}<b class="num">{r.total}{tab === 'all' ? '%' : ''}</b>{/if}
 							{#if r.grade}<span class="g">{r.grade}</span>{/if}
-						</li>
+						</button></li>
 					{/each}
 				</ol>
 			{:else}
@@ -85,6 +85,7 @@
 					{:else}<p>After seven days of playing you’re ranked here by how you usually finish.</p>{/if}
 				</div>
 			{/if}
+			{#if tab !== 'friends' && (tab === 'best' ? b.families.some((f) => f.rows.length) : rows.length)}<p class="soft small">Tap a player to see their card.</p>{/if}
 			{#if tab === 'all' && rows.length}<p class="soft small">The share of players each one usually beats, for anyone with at least seven days.</p>{/if}
 			{#if tab === 'today' && b.players > b.today.length}<p class="soft small">{b.players.toLocaleString("en-US")} player{b.players === 1 ? "" : "s"} finished today, guests included.</p>{/if}
 			{#if tab === 'friends' && b.code}
@@ -105,8 +106,8 @@
 	.tabs .on { background: var(--knowledge); color: var(--dark); }
 	.cat { padding: 12px; border-radius: 20px; background: var(--panel); }
 	.cat h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; color: var(--c); }
-	.cat .rows li { min-height: 42px; padding-block: 4px; background: var(--panel-2); }
-	.cat .rows .you { background: var(--c); }
+	.cat .row { min-height: 42px; padding-block: 4px; background: var(--panel-2); }
+	.cat .row.you { background: var(--c); }
 	.cat .rank { height: 30px; background: var(--quiet); }
 	.cat .r1 .rank { background: #ffd23e; }
 	.cat .r2 .rank { background: #d9def0; }
@@ -118,8 +119,10 @@
 	.gems .past { opacity: 0.8; }
 	.gems .on { width: 24px; height: 24px; opacity: 1; box-shadow: 0 0 0 3px var(--ink); }
 	.rows { margin: 0; padding: 0; list-style: none; display: grid; gap: 5px; }
-	.rows li { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px 6px 8px; border-radius: 14px; background: var(--panel); }
-	.rows .you { background: var(--knowledge); color: var(--dark); --soft: var(--dark); }
+	.row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 6px 14px 6px 8px; border: 0; border-radius: 14px; background: var(--panel); color: inherit; font-size: inherit; text-align: left; transition: transform 0.12s; }
+	.row:not(:disabled):hover { transform: translateX(3px); }
+	.row:disabled { cursor: default; }
+	.row.you { background: var(--knowledge); color: var(--dark); --soft: var(--dark); }
 	.rows .cut { min-height: 3px; padding: 0; background: var(--quiet); margin: 3px 0; }
 	.rank { display: grid; place-items: center; min-width: 34px; height: 34px; border-radius: 10px; font-weight: 800; background: var(--panel-2); }
 	.r1 .rank { background: #ffd23e; color: var(--dark); }

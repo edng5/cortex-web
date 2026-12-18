@@ -308,6 +308,10 @@ export interface Me {
 	welcome: boolean;
 	nextPackAt: number;
 	bonusCards: number;
+	/** New for the bell: friend requests, new friends and reactions. */
+	news: number;
+	/** Only friends can see their stats. */
+	private: boolean;
 	/** On the members' list: may start their progress over. */
 	vip?: boolean;
 	league: { tier: number; name: string } | null;
@@ -335,4 +339,30 @@ export interface FinishInfo {
 	streak: number;
 	shieldUsed: boolean;
 	badges: string[];
+}
+
+// ── Other players, friends and the feed ──
+export type Relation = 'you' | 'friend' | 'asked' | 'asks' | 'none';
+export type Strengths = Partial<Record<Family, { avg: number; n: number }>>;
+export type Person = { id: string; name: string; relation: Relation; level: number; skin: string; league: string; tier: number } & (
+	| { private: true }
+	| { private: false; streak: number; longest: number; days: number; best: number; families: Strengths; /** Yours, to set beside theirs. */ mine: Strengths; top: RoundId | null; recent: { day: string; grade: string }[]; badges: string[] }
+);
+/** What friends can say to each other's news. */
+export const REACTS = ['🔥', '👏', '🤯', '💜', '😂'] as const;
+export interface Who { id: string; name: string }
+export interface FeedItem {
+	id: number; at: number; no: number; today: boolean; who: Who; you: boolean;
+	kind: 'day' | 'podium' | 'league' | 'pull' | 'badge';
+	data: { best?: boolean; streak?: number; level?: number; skin?: string; badges?: string[]; rank?: number; players?: number; tier?: number; card?: CardId };
+	total?: number; grade?: string;
+	/** Today's score, hidden until you've finished yours. */
+	shut?: boolean;
+	reacts: { emoji: string; n: number; mine: boolean; names: string[] }[];
+}
+export interface Feed {
+	asks: { who: Who; level: number; at: number }[];
+	fresh: ({ kind: 'friend'; who: Who; at: number } | { kind: 'react'; who: Who; emoji: string; at: number; to: FeedItem['kind']; event: number })[];
+	items: FeedItem[];
+	more: boolean;
 }

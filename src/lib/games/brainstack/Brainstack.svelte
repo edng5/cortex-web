@@ -12,7 +12,9 @@
 	import Home from './Home.svelte';
 	import Play from './Play.svelte';
 	import Done from './Done.svelte';
+	import Feed from './Feed.svelte';
 	import Pack from './Pack.svelte';
+	import Person from './Person.svelte';
 	import Boards from './Boards.svelte';
 	import Me from './Me.svelte';
 	import Bench from './Bench.svelte';
@@ -22,7 +24,7 @@
 
 	let { active, onquit, loggedIn }: GameUiProps = $props();
 
-	type Screen = 'home' | 'play' | 'done' | 'pack' | 'boards' | 'me' | 'bench';
+	type Screen = 'home' | 'play' | 'done' | 'pack' | 'boards' | 'feed' | 'me' | 'bench';
 	let screen = $state<Screen>('home');
 	let t = $state<Today | null>(null);
 	let problem = $state('');
@@ -78,6 +80,12 @@
 		sfx('tap');
 		screen = s;
 	}
+	/** The player whose card is open. */
+	let person = $state<string | null>(null);
+	const show = (id: string) => {
+		sfx('flip1');
+		person = id;
+	};
 	/** The round on screen. It only moves on when the player does, so each result stays up to be read. */
 	let playing = $state(0);
 	/** The next round to play (5 at most), or −1 when the stack is finished. */
@@ -135,6 +143,7 @@
 			<span class="gap"></span>
 			{#if t}
 				<button class="round-btn" class:on={screen === 'boards'} onclick={() => go('boards')} aria-label="Leaderboards"><Icon name="trophy" /></button>
+				<button class="round-btn bell" class:on={screen === 'feed'} onclick={() => go('feed')} aria-label="Friends and news{t.me.news ? `, ${t.me.news} new` : ''}"><Icon name="bell" />{#if t.me.news}<i class="num">{t.me.news > 9 ? '9+' : t.me.news}</i>{/if}</button>
 				<button class="round-btn" class:on={screen === 'me'} onclick={() => go('me')} aria-label="Your page"><Icon name="person" /></button>
 			{/if}
 		</nav>
@@ -158,12 +167,15 @@
 	{:else if screen === 'pack'}
 		{#key pack}<Pack {t} which={pack} {skew} {sfx} onopened={refresh} onhome={() => go('home')} onweekly={() => toPack('weekly')} />{/key}
 	{:else if screen === 'boards'}
-		<Boards {t} {sfx} />
+		<Boards {t} {sfx} onperson={show} />
+	{:else if screen === 'feed'}
+		<Feed {t} {sfx} onperson={show} onseen={() => (t!.me.news = 0)} onboards={() => go('boards')} />
 	{:else if screen === 'me'}
-		<Me {t} {settings} {sfx} onsettings={keep} onskin={refresh} {onquit} />
+		<Me {t} {settings} {sfx} onsettings={keep} onskin={refresh} onbench={t.me.vip ? () => go('bench') : undefined} {onquit} />
 	{:else if screen === 'bench'}
-		<Bench onpick={(id, seed) => ((benchRound = { id, seed }), (screen = 'play'))} onhome={() => ((benchRound = null), go('home'))} />
+		<Bench {dev} finished={t.finished} onpick={(id, seed) => ((benchRound = { id, seed }), (screen = 'play'))} onhome={() => ((benchRound = null), go(dev ? 'home' : 'me'))} />
 	{/if}
+	{#if person && t}{#key person}<Person id={person} {t} {sfx} onclose={() => (person = null)} onme={() => ((person = null), go('me'))} />{/key}{/if}
 </div>
 
 <style>
@@ -255,6 +267,25 @@
 	:global(:where(.bs input:focus-visible)) {
 		outline: 3px solid var(--logic);
 		outline-offset: 2px;
+	}
+	.bell {
+		position: relative;
+	}
+	.bell i {
+		position: absolute;
+		top: -5px;
+		right: -5px;
+		display: grid;
+		place-items: center;
+		min-width: 21px;
+		height: 21px;
+		padding: 0 5px;
+		border-radius: 999px;
+		background: var(--bad);
+		color: var(--dark);
+		font-size: 12px;
+		font-style: normal;
+		font-weight: 800;
 	}
 	:global(:where(.bs .round-btn)) {
 		flex: none;
