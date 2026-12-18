@@ -115,7 +115,7 @@ export const ROUNDS = {
 	countup: { name: 'Count Up', family: 'speed', ui: 'countup', seconds: 40, rule: 'Tap the numbers in order, 1 to 20.' },
 	// Auditory
 	echo: { name: 'Echo', family: 'sound', ui: 'echo', seconds: 75, rule: 'Play the melody back. It grows each time.' },
-	playback: { name: 'Play the Notes', family: 'sound', ui: 'piano', seconds: 100, rule: 'Hear 4, then 6, then 8 notes. Play them back on the piano.' },
+	playback: { name: 'Play the Notes', family: 'sound', ui: 'piano', seconds: 50, rule: 'Hear a short tune, then play it back on the piano.' },
 	soundid: { name: 'Name That Sound', family: 'sound', ui: 'series', seconds: 60, rule: 'What’s making that noise?' },
 	tune: { name: 'Name That Tune', family: 'sound', ui: 'series', seconds: 70, rule: 'Old favourites, played on a music box.' },
 	highlow: { name: 'High or Low', family: 'sound', ui: 'series', seconds: 45, rule: 'Is the second note higher or lower?' },

@@ -274,7 +274,7 @@ export const words: Makers = {
 				const word = r.pick(heads);
 				const rest = all.filter((w) => w !== word);
 				// Worth asking only if there's a good rare one to find.
-				if (rest.filter((w) => nice(w, 70) && dict().get(w)! >= 55).length < 3) continue;
+				if (rest.filter((w) => nice(w, 70) && dict().get(w)! >= 55).length < 3 || !rest.some((w) => nice(w, 70) && rareWord(w, { total: 0, count: () => 0 }) >= 90)) continue;
 				return { key: hash(g), pub: { q: word.toUpperCase(), rhyme: true, place: `Rhymes with ${word}` }, secret: { word, rest, best: rest.filter((w) => nice(w, 70)).sort((a, b) => dict().get(b)! - dict().get(a)!).slice(0, 5) } };
 			}
 		},

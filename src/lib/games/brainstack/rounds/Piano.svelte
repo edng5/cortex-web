@@ -1,4 +1,4 @@
-<!-- Hear a few notes, then play them back on a piano. Three goes: 4 notes, 6, then 8. The first key is shown. -->
+<!-- Hear a tune of a few notes, then play it back on a piano. The first key is shown. -->
 <script lang="ts">
 	import { onDestroy } from 'svelte';
 	import Icon from '../Icon.svelte';
@@ -77,7 +77,7 @@
 		}, 1300);
 	}
 	$effect(() => {
-		act(live && mode === 'play' && mine.length === tune.length ? { label: at === tunes.length - 1 ? 'That’s it' : 'Next tune', run: next } : null);
+		act(live && mode === 'play' && mine.length === tune.length ? { label: at === tunes.length - 1 ? 'Lock it in' : 'Next tune', run: next } : null);
 	});
 	function key(e: KeyboardEvent) {
 		if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -90,14 +90,20 @@
 
 <svelte:window onkeydown={key} />
 
+{#snippet row(label: string, notes: number[], n: number, look: (m: number, k: number) => string)}
+	<div class="line">
+		<button class="hear" onclick={() => { hush(); replay = n; ring(notes); later(() => (replay = -1), notes.length * GAP); }} aria-label="Hear it: {label}"><Icon name={replay === n ? 'sound' : 'play'} size={18} /></button>
+		<span class="who soft">{label}</span>
+		<div class="slots small">{#each notes as m, k (k)}<i class={look(m, k)}>{name(m)}</i>{/each}</div>
+	</div>
+{/snippet}
+
 {#if result}
 	{#each all as x, i (i)}
-		<div class="line">
-			<button class="hear" onclick={() => { hush(); replay = i; ring(x.t); later(() => (replay = -1), x.t.length * GAP); }} aria-label="Hear tune {i + 1}"><Icon name={replay === i ? 'sound' : 'play'} size={18} /></button>
-			<div class="slots small">{#each x.t as m, k (k)}<i class={k ? mark(m, x.got[k]) : 'given'}>{name(m)}</i>{/each}</div>
-		</div>
+		{@render row('The tune', x.t, 2 * i, () => 'given')}
+		{#if x.got.length}{@render row('You', x.got, 2 * i + 1, (m, k) => (k ? mark(x.t[k], m) : 'given'))}{/if}
 	{/each}
-	<p class="soft tip">Green: right. Yellow: a key away. Press play to hear it.</p>
+	<p class="soft tip">Green: right. Yellow: a key away. Press play to hear them.</p>
 {:else}
 	<p class="state" class:go={mode === 'play'}>{mode === 'hear' ? 'Listen…' : mode === 'told' ? (mine.every((m, i) => m === tune[i]) ? 'Perfect!' : `${mine.filter((m, i) => m === tune[i]).length} of ${tune.length}`) : mine.length === tune.length ? 'Happy with it?' : 'Play it back'}</p>
 	<div class="slots" aria-label="{mine.length} of {tune.length} notes played">
@@ -111,7 +117,7 @@
 		{#each WHITE as m (m)}<button class="white" class:lit={lit === m} class:first={!mine.length && m === tune[0] && mode !== 'told'} onpointerdown={(e) => { e.preventDefault(); hit(m); }} onclick={(e) => e.detail === 0 && hit(m)} aria-label={NAMES[m % 12]}><span>{NAMES[m % 12]}</span></button>{/each}
 		{#each BLACK as m (m)}<button class="black" class:lit={lit === m} style="left: {(WHITE.filter((w) => w < m).length / 8) * 100}%" onpointerdown={(e) => { e.preventDefault(); hit(m); }} onclick={(e) => e.detail === 0 && hit(m)} aria-label="{NAMES[(m - 1) % 12]} sharp"></button>{/each}
 	</div>
-	<p class="soft tip">It starts on the marked key. Tune {at + 1} of {tunes.length}.</p>
+	<p class="soft tip">It starts on the marked key.</p>
 {/if}
 
 <style>
@@ -137,5 +143,6 @@
 	.black.lit { background: var(--key); }
 	.tip { text-align: center; font-size: 14px; padding-top: 10px; }
 	.line { display: flex; align-items: center; gap: 10px; padding: 9px 12px; margin-bottom: 8px; border-radius: 14px; background: var(--panel); }
+	.who { flex: none; width: 58px; font-size: 13px; font-weight: 650; }
 	.hear { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border: 0; border-radius: 12px; background: var(--quiet); color: var(--ink); }
 </style>

@@ -74,18 +74,19 @@ export const sound: Makers = {
 					if ([0, 2, 4, 7].includes(way.at(-1)!) && new Set(way).size >= Math.min(4, n - 1)) return way.map((k) => WHITE[k]);
 				}
 			};
-			const tunes = [4, 6, 8].map(tune);
+			// One tune, of four to eight notes: longer ones a little more often.
+			const tunes = [tune(r.pick([4, 5, 6, 6, 7, 7, 8, 8]))];
 			return { key: hash(tunes.join('|')), pub: { tunes }, secret: { tunes } };
 		},
 		score(s: { tunes: number[][] }, answer) {
 			const got = list(answer, 3).map((x) => list(x, 8).map(num));
-			// The first note of each is given. A key away is worth half.
+			// The first note is given. A key away is worth half.
 			const marks = s.tunes.map((t, i) => t.map((m, k) => (k === 0 ? 0 : got[i]?.[k] === m ? 1 : typeof got[i]?.[k] === 'number' && Math.abs(got[i][k]! - m) <= 2 ? 0.5 : 0)));
 			const all = s.tunes.reduce((a, t) => a + t.length - 1, 0), sum = marks.flat().reduce((a: number, b) => a + b, 0), right = marks.flat().filter((m) => m === 1).length;
 			// (Holding down one key picks up a few notes by luck.)
-			return { base: Math.round(100 * Math.max(0, (sum / all - 0.2) / 0.8)), you: `${right} of ${all} notes`, best: `All ${all}`, note: sum > right ? 'A key away counts for half.' : undefined, noSpeed: true, reveal: {} };
+			return { base: Math.round(100 * Math.max(0, (sum / all - 0.1) / 0.9)), you: `${right} of ${all} notes`, best: `All ${all}`, note: sum > right ? 'A key away counts for half.' : undefined, noSpeed: true, reveal: {} };
 		},
-		hint: (s: { tunes: number[][] }) => `The last one ends ${s.tunes[2].slice(-3).map((m) => 'C.D.EF.G.A.B'[m % 12]).join(', ')}.`
+		hint: (s: { tunes: number[][] }) => `It ends ${s.tunes.at(-1)!.slice(-2).map((m) => 'C.D.EF.G.A.B'[m % 12]).join(', ')}.`
 	},
 	soundid: {
 		ready: () => CLIPS.length >= 25 && shipped('sounds'),

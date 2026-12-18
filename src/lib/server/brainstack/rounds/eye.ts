@@ -76,7 +76,8 @@ export const eye: Makers = {
 		},
 		score(s: { word: string }, answer) {
 			const strokes = list(answer, 80).map((st) => list(st, 600).map(num).filter((v): v is number => v !== null && v > -50 && v < 150)).filter((st) => st.length > 1 && st.length % 2 === 0);
-			const base = strokes.some((st) => st.length >= 6) ? sketchScore(strokes, s.word) : 0, saw = base || strokes.length ? judge(strokes)[0]?.word : undefined;
+			// (A dot or a single line isn't a drawing.)
+			const base = strokes.some((st) => st.length >= 6) || strokes.length >= 4 ? sketchScore(strokes, s.word) : 0, saw = base || strokes.length ? judge(strokes)[0]?.word : undefined;
 			return { base, you: saw ? `The judge saw: ${saw}` : 'Nothing drawn', best: cap(s.word), note: saw && saw !== s.word && base ? 'It was among the judge’s next guesses.' : undefined, reveal: { example: sketchExample(s.word) } };
 		},
 		hint: () => 'Big, simple and whole: fill the page, and leave out the shading.'
