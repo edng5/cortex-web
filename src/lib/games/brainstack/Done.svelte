@@ -2,11 +2,12 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from './Icon.svelte';
+	import Perks from './Perks.svelte';
 	import Stack from './Stack.svelte';
 	import { clock, placed, shareText } from './api';
 	import { BADGES, type FinishInfo, type Today, info } from './types';
 
-	let { t, finish, skew, sfx, onpack, onboards, onhome }: { t: Today; finish: FinishInfo | null; skew: number; sfx: (n: string) => void; onpack: () => void; onboards: () => void; onhome: () => void } = $props();
+	let { t, finish, skew, sfx, onpack, onboards, onhome }: { t: Today; finish: FinishInfo | null; skew: number; sfx: (n: string) => void; onpack: (which: 'weekly' | 'welcome') => void; onboards: () => void; onhome: () => void } = $props();
 	const s = $derived(t.standing!);
 	let copied = $state('');
 	let now = $state(Date.now());
@@ -63,6 +64,8 @@
 			</div>
 		{/if}
 
+		{#if !t.me.signedIn}<Perks {t} {sfx} />{/if}
+
 		<section class="panel">
 			<div class="recap">
 				<Stack lineup={t.lineup} results={t.results} skin={t.me.skin} width={150} />
@@ -76,10 +79,9 @@
 		{#if copied}<p class="small center" role="status">{copied}</p><pre>{shareText(t)}</pre>{/if}
 		<div class="duo">
 			<button class="btn plain" onclick={onboards}><Icon name="trophy" /> Boards</button>
-			{#if t.me.packReady}<button class="btn plain" onclick={onpack}><Icon name="cards" /> Open pack</button>{:else}<button class="btn plain" onclick={onhome}><Icon name="home" /> Today</button>{/if}
+			{#if t.me.welcome || t.me.packReady}<button class="btn plain" onclick={() => onpack(t.me.welcome ? 'welcome' : 'weekly')}><Icon name="cards" /> {t.me.welcome ? 'Welcome pack' : 'Open pack'}</button>{:else}<button class="btn plain" onclick={onhome}><Icon name="home" /> Today</button>{/if}
 		</div>
 		<p class="soft small center">Your final grade is set when the day ends. The next stack starts in <b class="num">{clock(t.resetsAt - now - skew)}</b>.</p>
-		{#if !t.me.signedIn}<p class="panel small center">Log in to the site to join the boards and leagues, and keep your streak on every device.</p>{/if}
 	</div>
 </div>
 

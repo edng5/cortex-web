@@ -9,7 +9,7 @@ import { clipIds } from '../../src/lib/server/brainstack/rounds/sound';
 import { sketchExample } from '../../src/lib/games/brainstack/sketch';
 import { ODD, TUNES, GAPS, PHRASES } from '../../src/lib/server/brainstack/data/quiz';
 import { MEMES } from '../../src/lib/server/brainstack/data/memes';
-import { CAST, FLICKS, POP } from '../../src/lib/server/brainstack/data/pop';
+import { CAST, FLICKS, POKEMON, POP } from '../../src/lib/server/brainstack/data/pop';
 import { GROUPS, LAB } from '../../src/lib/server/brainstack/data/science';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -29,7 +29,7 @@ const solve: Partial<Record<RoundId, (s: any, p: any) => unknown>> = {
 	sudoku: (s) => s.full, picture: (s) => s.g, whoowns: (s) => s.right, switchboard: (s) => Array.from({ length: 16 }, (_, i) => i).filter((i) => s.best & (1 << i)), gems: (s) => s.path, bestmove: (s) => Object.entries(s.moves).sort((a: any, b: any) => b[1] - a[1])[0][0], matein2: (s) => [s.first, s.tree[s.first].mates[0]], knight: (s) => s.way.slice(1), queens: (s) => s.to.length,
 	signs: (s) => s.ops, biggest: (s) => s.at, sprint: (s) => s.a, coins: (s) => s.best, algebra: (s) => s.v, longest: (s) => s.best[0], ladder: (s) => s.way.slice(1), linker: (s) => s.w, rareword: (s) => s.best[0], rhyme: (s) => s.best[0],
 	flash: (s) => s.on, spot: (s) => s.changed, rotate: (s) => s.right, oddone: (s) => s.right, cubes: (s) => s.total, clash: (s) => s.a, pindrop: (s) => s.map((c: any) => [c.lat, c.lon]), snapshot: (s) => [s.lat, s.lon], compass: (s) => s.deg, border: (s, p) => maker('border').score(s, undefined, { left: 1, crowd: none, pub: p }).best.split(' → ').slice(1),
-	gates: (s) => s.lit, route: (s) => s.best, tolls: (s) => s.way, riddle: (s) => s.a[0].name, draw: (s) => sketchExample(s.word).map((x) => x.split(/[ ,]/).map(Number)),
+	gates: (s) => s.lit, hanoi: (s) => s.way, route: (s) => s.best, tolls: (s) => s.way, riddle: (s) => s.a[0].name, draw: (s) => sketchExample(s.word).map((x) => x.split(/[ ,]/).map(Number)),
 	tiles: (s) => s.rows, reflex: (s) => s.goes.map((g: any) => (g.red ? null : 230)), snip: (s) => s.cuts.map((cuts: any, l: number) => ({ l, cuts })), maze: (s) => s.way, steady: () => Array(10).fill(50), countup: () => [20, 0],
 	echo: (s) => [3, 4, 5, 6, 7, 8].map((n) => s.seq.slice(0, n)), tapback: (s) => s.beats, tuneup: (s) => s.notes
 };
@@ -131,7 +131,7 @@ twice('gaps', GAPS.map((t) => t[0]));
 clean('odd ones', ODD.map(([a, b]) => [a, ...b]));
 clean('gaps', GAPS.map((g) => g.slice(1)));
 for (const [l, p] of Object.entries(PHRASES)) clean(l, p.map((x) => x.slice(1)));
-for (const [l, p] of [...Object.entries(POP), ...Object.entries(LAB)]) {
+for (const [l, p] of [...Object.entries(POP), ['Pokémon', POKEMON] as const, ...Object.entries(LAB)]) {
 	clean(l, p.map((x) => x.slice(1)));
 	twice(l, p.map((x) => x[0]));
 }

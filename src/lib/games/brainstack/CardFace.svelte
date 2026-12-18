@@ -16,7 +16,8 @@
 	{:else}
 		<!-- In the corner, so it shows which card it is when only its top does. -->
 		<span class="index"><Icon name={kind} size={size * 0.27} /></span>
-		<span class="art"><Icon name={kind} size={size * 0.42} /></span>
+		<!-- (A middling card has no room for the big picture as well as the words.) -->
+		{#if size < 90 || size >= 120}<span class="art"><Icon name={kind} size={size * 0.42} /></span>{:else}<span class="gap"></span>{/if}
 		{#if size >= 90}
 			<b>{c.name}</b>
 			<span class="text">{c.text}</span>
@@ -35,6 +36,7 @@
 	.c-sound { --c: #37d688; }
 	.c-gold { --c: linear-gradient(135deg, #ffbe2e, #ff6f5e 30%, #ff7dc0 50%, #b98aff 68%, #45a3ff 84%, #37d688); }
 	.index { align-self: flex-start; display: grid; place-items: center; flex: none; width: calc(var(--w) * 0.4); height: calc(var(--w) * 0.4); margin: calc(var(--w) * -0.02) 0 0 calc(var(--w) * -0.02); border-radius: calc(var(--w) * 0.1); background: rgba(255, 255, 255, 0.72); }
+	.gap { flex: 1; }
 	.art { display: grid; place-items: center; width: 100%; flex: 1; min-height: 0; border-radius: calc(var(--w) * 0.08); background: rgba(255, 255, 255, 0.34); }
 	b { font-size: calc(var(--w) * 0.115); line-height: 1.1; font-weight: 800; }
 	.text { font-size: max(10px, calc(var(--w) * 0.077)); line-height: 1.22; font-weight: 550; }

@@ -44,6 +44,7 @@
 	import Clash from './rounds/Clash.svelte';
 	import Algebra from './rounds/Algebra.svelte';
 	import Gates from './rounds/Gates.svelte';
+	import Hanoi from './rounds/Hanoi.svelte';
 	import Route from './rounds/Route.svelte';
 	import Draw from './rounds/Draw.svelte';
 	import Tiles from './rounds/Tiles.svelte';
@@ -57,7 +58,7 @@
 	import TuneUp from './rounds/TuneUp.svelte';
 
 	const UIS: Record<Ui, Component<RoundProps>> = {
-		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp
+		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, hanoi: Hanoi, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp
 	};
 	/** These finish by themselves, so there's nothing to lock in. */
 	const SELF = new Set<Ui>(['tiles', 'reflex', 'snip', 'maze', 'steady', 'countup', 'echo', 'tapback']);

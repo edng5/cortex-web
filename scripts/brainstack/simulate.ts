@@ -46,6 +46,7 @@ async function main() {
 		if (info(id as any).ui === 'series') return s.right.map((r: number) => (Math.random() < 0.75 ? r : r ? 0 : 1));
 		switch (id) {
 			case 'gates': return s.lit;
+			case 'hanoi': return s.way;
 			case 'draw': return sketchExample(s.word).map((x) => x.split(/[ ,]/).map(Number));
 			case 'chartyear': return s.map((x: any) => x.y + 1);
 			case 'switchboard': return Array.from({ length: 16 }, (_, k) => k).filter((k) => s.best & (1 << k));
@@ -141,8 +142,24 @@ async function main() {
 		clock -= 400_000;
 		// A pack: three different cards, once a week.
 		const pack = G.openPack(p);
-		ok('a pack holds three cards', pack.cards.length === 3);
+		ok('a pack holds three cards with an account', pack.cards.length === 3);
 		ok('no two the same', new Set(pack.cards.map((c) => c.kind)).size === 3, pack.cards);
+		const guest = () => G.playerFor(null, 'visitor-pack');
+		ok('and one without', G.openPack(guest()).cards.length === 1 && !G.today(guest()).me.welcome);
+		refuses('a welcome pack without logging in', () => G.openPack(guest(), 'welcome'));
+		// The welcome pack: once for each account, and always worth having.
+		ok('a welcome pack waits for an account', G.today(me(8)).me.welcome && G.today(me(8)).me.packReady);
+		for (let k = 8; k < 30; k++) {
+			const w = G.openPack(me(k), 'welcome').cards.map((c) => c.kind);
+			ok('a shield, a rare one and another', w.length === 3 && new Set(w).size === 3 && w[0] === 'shield' && ['hint', 'peek', 'pass'].includes(w[1]), w);
+		}
+		ok('both packs together fit in a hand', (() => { const w = G.openPack(me(9)); return w.cards.every((c) => c.kept) && w.xp === 0 && G.today(me(9)).me.hand.length === 6; })());
+		ok('it’s opened once, and the weekly one still waits', !G.today(me(8)).me.welcome && G.today(me(8)).me.packReady);
+		refuses('a second welcome pack', () => G.openPack(me(8), 'welcome'));
+		// Logging in for the first time: the guest's cards come along, and the welcome pack is there.
+		const had = G.today(guest()).me.hand.length, joined = G.today(G.playerFor(user(39), 'visitor-pack'));
+		ok('a guest’s cards come with them', joined.me.hand.length === had && had === 1 && joined.me.welcome && !joined.me.packReady, joined.me);
+		db().exec("DELETE FROM bs_packs WHERE player <> 'u:t0'; DELETE FROM bs_cards");
 		refuses('a second pack the same week', () => G.openPack(me(0)));
 		// Cards, each on its own round of another player.
 		const give = (i: number, kind: string) => Number(db().prepare('INSERT INTO bs_cards (player, kind, got_at) VALUES (?, ?, ?)').run(me(i).id, kind, clock).lastInsertRowid);
@@ -276,7 +293,7 @@ async function main() {
 	const g2 = G.playerFor(null, 'visitor-guest-b');
 	G.openPack(g2);
 	const fresh = G.playerFor({ id: 'new' }, 'visitor-guest-b');
-	ok('a new account takes over the guest’s cards', G.today(fresh).me.hand.length === 3, G.today(fresh).me.hand.length);
+	ok('a new account takes over the guest’s cards', G.today(fresh).me.hand.length === 1, G.today(fresh).me.hand.length);
 	ok('and the guest is gone', !db().prepare('SELECT 1 FROM bs_players WHERE id = ?').get(g2.id));
 	// Deleting an account takes its stacks with it.
 	getDb().prepare("DELETE FROM users WHERE id = 't5'").run();

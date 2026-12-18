@@ -57,6 +57,8 @@
 <Modal title="Log in" width="420px" z={96} onclose={() => (session.loginOpen = false)}>
 	{#if page.url.pathname.startsWith('/speakeaseai')}
 		<p class="lead">Log in to play <strong>Phrase Quest, Scenarios and the Dictionary</strong>, with your progress saved across your devices.</p>
+	{:else if session.gameId === 'brainstack'}
+		<p class="lead">Log in for your <strong>free welcome pack</strong>, and to put your name on the Brainstack leaderboards.</p>
 	{:else}
 		<p class="lead">Log in to ask Cortex up to <strong>10 questions a day</strong>.</p>
 	{/if}

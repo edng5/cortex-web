@@ -186,6 +186,8 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
   has to pass. Without a key, or with too few that pass, the round just doesn't come up. Set
   `BRAINSTACK_NEWS=0` to stop it. `scripts/brainstack/news.ts` shows the current questions, and can remove
   them or add your own.
+- **Packs**: one card a week for guests, three with an account, and a welcome pack of three the first time
+  an account plays. `packSize` and `HAND_MAX` in `src/lib/games/brainstack/types.ts`.
 - **Scores** come from the server only. Accounts' best day, best streak and monthly points in each category
   also go on the games menu's scoreboard.
 - **Content** is in `src/lib/server/brainstack/data`; the other scripts in `scripts/brainstack` say how

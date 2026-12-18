@@ -10,7 +10,7 @@ export const midi = (n: string) => SEMI[n.slice(0, -1)] + 12 * (Number(n.at(-1))
 
 // ── Snip: levels that can be done, with a little room for error ──
 const r2 = (v: number) => Math.round(v * 100) / 100;
-/** Where the block crosses the top of the crate, or null if it never does. */
+/** Where the block comes down to the height of the crate's top, or null if it never does. (With the crate out of the way.) */
 function lands(l: SnipLevel, cuts: Cut[]): number | null {
 	const s = begin(l), last = Math.max(...cuts.map((c) => c[0]));
 	while (!s.end && s.n < last + 1800) {
@@ -35,7 +35,7 @@ function swing(r: Rng): { l: SnipLevel; cuts: Cut[] } {
 	for (;;) {
 		const a: [number, number] = [r.int(36, 64), r.int(8, 16)], len = r.int(38, 50), side = r.chance(0.5) ? 1 : -1, deg = (r.int(48, 66) * Math.PI) / 180;
 		const at: [number, number] = [r2(a[0] + side * len * Math.sin(deg)), r2(a[1] + len * Math.cos(deg))];
-		const l: SnipLevel = { at, was: at, ropes: [{ a, l: len }], crate: { x: 0, w: 24 }, pegs: [] };
+		const l: SnipLevel = { at, was: at, ropes: [{ a, l: len }], crate: { x: -500, w: 24 }, pegs: [] };
 		const cuts: Cut[] = [[r.int(40, 520), 0]], x = lands(l, cuts);
 		if (x === null || x < 16 || x > 84 || Math.abs(x - a[0]) < 22) continue;
 		l.crate.x = Math.round(x);
@@ -46,7 +46,7 @@ function pair(r: Rng, peg: boolean): { l: SnipLevel; cuts: Cut[] } {
 	for (;;) {
 		const a: [number, number] = [r.int(12, 34), r.int(8, 20)], b: [number, number] = [r.int(66, 88), r.int(8, 20)], at: [number, number] = [r.int(40, 60), r.int(42, 58)];
 		const len = (p: [number, number]) => r2(Math.sqrt((p[0] - at[0]) ** 2 + (p[1] - at[1]) ** 2));
-		const l: SnipLevel = { at, was: at, ropes: [{ a, l: len(a) }, { a: b, l: len(b) }], crate: { x: 0, w: peg ? 22 : 24 }, pegs: [] };
+		const l: SnipLevel = { at, was: at, ropes: [{ a, l: len(a) }, { a: b, l: len(b) }], crate: { x: -500, w: peg ? 22 : 24 }, pegs: [] };
 		const one = r.int(0, 1), cuts: Cut[] = [[80, one], [80 + r.int(50, 400), 1 - one]], x = lands(l, cuts);
 		if (x === null || x < 15 || x > 85 || Math.abs(x - at[0]) < 24) continue;
 		l.crate.x = Math.round(x);

@@ -1,7 +1,7 @@
 <!-- Swipe through the ropes so the block drops into the crate. Three of them, and as many goes as the clock allows. -->
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
-	import { BLOCK, CRATE_TOP, type Cut, FLOOR, H, STEP, type SnipLevel, type SnipState, W, begin, tick } from '../snip';
+	import { BLOCK, CRATE_DEEP, CRATE_TOP, type Cut, H, STEP, type SnipLevel, type SnipState, W, begin, tick } from '../snip';
 	import type { RoundProps } from './round';
 
 	let { puzzle: p, result, live, set, submit, sfx }: RoundProps = $props();
@@ -15,6 +15,8 @@
 	const l = $derived(levels[n]);
 	let el = $state<SVGSVGElement>();
 	let trail = $state<[number, number][]>([]);
+	/** The last knock against the crate that was heard. */
+	let heard = 0;
 	let frame = 0, before = 0, owed = 0, waiting = false;
 	const marks = $derived((result?.reveal as { marks: number[] } | undefined)?.marks);
 
@@ -28,6 +30,10 @@
 		while (owed >= STEP) {
 			owed -= STEP;
 			tick(l, next);
+			if (next.knocks > s.knocks && next.knocks !== heard) {
+				heard = next.knocks;
+				sfx('lock');
+			}
 		}
 		s = next;
 		if (s.end) ended();
@@ -45,7 +51,7 @@
 		tries.push({ l: n, cuts });
 		const won = s.end === 'in';
 		sfx(won ? 'good' : 'miss');
-		say = won ? (goes === 1 ? 'First go!' : 'Got it!') : 'Missed. Again!';
+		say = won ? (s.knocks ? 'Tipped in!' : goes === 1 ? 'First go!' : 'Got it!') : s.knocks ? 'Off the rim!' : 'Missed. Again!';
 		set([...tries], false);
 		timer = setTimeout(() => {
 			say = '';
@@ -59,7 +65,7 @@
 	}
 	function reset() {
 		cuts = [];
-		owed = 0;
+		owed = heard = 0;
 		s = begin(levels[n]);
 		waiting = false;
 	}
@@ -75,6 +81,8 @@
 		reset();
 	}
 
+	/** How it's turned: freely while it moves, then flat on one of its sides once it's down. */
+	const turn = $derived(s.end ? Math.round((s.a * 2) / Math.PI) * 90 : (s.a * 180) / Math.PI);
 	/** A rope as drawn: straight when it's taut, hanging when there's slack. */
 	const hang = (a: [number, number], len: number): [number, number] => {
 		const d = Math.hypot(s.x - a[0], s.y - a[1]);
@@ -131,9 +139,9 @@
 		<circle class="pin" cx={r.a[0]} cy={r.a[1]} r="2.200" />
 	{/each}
 	<g class="crate" class:won={s.end === 'in'} transform="translate({l.crate.x} {CRATE_TOP})"><path class="back" d="M{-l.crate.w / 2} 0H{l.crate.w / 2}V18H{-l.crate.w / 2}Z" /></g>
-	<rect class="block" x={s.x - BLOCK} y={(s.end === 'in' ? CRATE_TOP + 5 : Math.min(s.y, FLOOR)) - BLOCK} width={BLOCK * 2} height={BLOCK * 2} rx="2.800" fill={COL[n % 3]} />
+	<rect class="block" class:still={!!s.end} style="transform: translate({s.x}px, {s.y}px) rotate({turn}deg)" x={-BLOCK} y={-BLOCK} width={BLOCK * 2} height={BLOCK * 2} rx="2.800" fill={COL[n % 3]} />
 	<g transform="translate({l.crate.x} {CRATE_TOP})"><path class="front" d="M{-l.crate.w / 2} 0V18H{l.crate.w / 2}V0M{-l.crate.w / 2} 7H{l.crate.w / 2}M{-l.crate.w / 2} 13H{l.crate.w / 2}" /></g>
-	<path class="ground" d="M0 {CRATE_TOP + 19}H{W}" />
+	<path class="ground" d="M0 {CRATE_TOP + CRATE_DEEP + 1}H{W}" />
 	{#if trail.length > 1}<polyline class="swipe" points={trail.map((t) => t.join(',')).join(' ')} />{/if}
 	{#if say}<text x="50" y="72" class="say">{say}</text>{/if}
 </svg>
@@ -149,6 +157,7 @@
 	.pin { fill: var(--ink); }
 	.peg { fill: var(--quiet); stroke: var(--soft); stroke-width: 0.8; }
 	.block { stroke: rgba(0, 0, 0, 0.25); stroke-width: 0.8; }
+	.block.still { transition: transform 0.16s ease-out; }
 	.back { fill: rgba(0, 0, 0, 0.35); }
 	.front { fill: none; stroke: #b98a5a; stroke-width: 2.4; stroke-linejoin: round; stroke-linecap: round; }
 	.won .back { fill: var(--good); }

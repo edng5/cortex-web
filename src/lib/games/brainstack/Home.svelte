@@ -1,13 +1,15 @@
-<!-- Today: your stack so far, one big button, your streak, and the pack when it's waiting. -->
+<!-- Today: your stack so far, one big button, your streak, your cards, and the pack when it's waiting. -->
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import Cards from './Cards.svelte';
 	import Icon from './Icon.svelte';
+	import Perks from './Perks.svelte';
 	import Stack from './Stack.svelte';
 	import { clock } from './api';
-	import { FAMILIES, PER_DAY, type Today } from './types';
+	import { FAMILIES, PER_DAY, type Today, packSize } from './types';
 
-	let { t, skew, next, onplay, onpack, onboards, onreset, onbench }: {
-		t: Today; skew: number; next: number; onplay: () => void; onpack: () => void; onboards: () => void; onreset: () => void; onbench?: () => void;
+	let { t, skew, next, sfx, onplay, onpack, onboards, onreset, onbench }: {
+		t: Today; skew: number; next: number; sfx: (n: string) => void; onplay: () => void; onpack: (which: 'weekly' | 'welcome') => void; onboards: () => void; onreset: () => void; onbench?: () => void;
 	} = $props();
 
 	let now = $state(Date.now());
@@ -61,13 +63,25 @@
 			</p>
 		{/if}
 
-		{#if t.me.packReady}
-			<button class="panel pack" onclick={onpack}>
+		{#if t.me.welcome}
+			<button class="panel pack" onclick={() => onpack('welcome')}>
 				<span class="foil"><Icon name="cards" size={26} /></span>
-				<span><b>Your weekly pack is here</b><span class="soft small">{3 + Math.min(1, t.me.bonusCards)} power-up cards inside</span></span>
+				<span><b>Your welcome pack is here</b><span class="soft small">A Streak Shield, a rare card and one more</span></span>
 				<Icon name="next" />
 			</button>
 		{/if}
+		{#if t.me.packReady}
+			<button class="panel pack" onclick={() => onpack('weekly')}>
+				<span class="foil"><Icon name="cards" size={26} /></span>
+				<span><b>Your weekly pack is here</b><span class="soft small">{packSize(t.me.signedIn, t.me.bonusCards)} power-up card{packSize(t.me.signedIn, t.me.bonusCards) === 1 ? '' : 's'} inside</span></span>
+				<Icon name="next" />
+			</button>
+		{/if}
+
+		<!-- (With none in hand and a pack waiting, the pack above says it all.) -->
+		{#if t.me.hand.length || !t.me.packReady}<Cards hand={t.me.hand} used={t.cardUsed} nextPack={t.me.packReady ? null : t.me.nextPackAt} {skew} {sfx} />{/if}
+
+		{#if !t.me.signedIn}<Perks {t} {sfx} />{/if}
 
 		<div class="duo">
 			<button class="panel mini league" onclick={onboards}>

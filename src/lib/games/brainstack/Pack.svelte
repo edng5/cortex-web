@@ -2,10 +2,11 @@
 <script lang="ts">
 	import CardFace from './CardFace.svelte';
 	import Logo from './Logo.svelte';
-	import { ApiError, buzz, clock, post } from './api';
-	import { CARDS, HAND_MAX, type CardId, type Today } from './types';
+	import NextPack from './NextPack.svelte';
+	import { ApiError, buzz, post } from './api';
+	import { CARDS, HAND_MAX, type CardId, type Today, packSize } from './types';
 
-	let { t, skew, sfx, onopened, onhome }: { t: Today; skew: number; sfx: (n: string) => void; onopened: () => Promise<void>; onhome: () => void } = $props();
+	let { t, which, skew, sfx, onopened, onhome, onweekly }: { t: Today; which: 'weekly' | 'welcome'; /** On to the weekly pack, when that's waiting too. */ onweekly: () => void; skew: number; sfx: (n: string) => void; onopened: () => Promise<void>; onhome: () => void } = $props();
 
 	let tear = $state(0);
 	let cards = $state<{ kind: CardId; kept: boolean }[]>([]);
@@ -14,7 +15,8 @@
 	let phase = $state<'sealed' | 'opening' | 'cards'>('sealed');
 	let problem = $state('');
 	// svelte-ignore state_referenced_locally
-	const had = t.me.packReady;
+	const had = which === 'welcome' ? t.me.welcome : t.me.packReady;
+	const inside = $derived(which === 'welcome' ? 3 : packSize(t.me.signedIn, t.me.bonusCards));
 	let pack = $state<HTMLElement>();
 	let from = 0, last = 0;
 	const LOUD = { common: 'flip1', uncommon: 'flip2', rare: 'flip3', epic: 'flip4' };
@@ -45,7 +47,7 @@
 		sfx('tear');
 		buzz([20, 30, 40]);
 		try {
-			const r = await post<{ cards: { kind: CardId; kept: boolean }[]; xp: number }>('pack');
+			const r = await post<{ cards: { kind: CardId; kept: boolean }[]; xp: number }>('pack', { which });
 			cards = r.cards;
 			xp = r.xp;
 			turned = r.cards.map(() => false);
@@ -70,31 +72,38 @@
 <div class="scroll">
 	<div class="column middle">
 		{#if phase === 'cards'}
-			<h2>{all ? 'Added to your hand' : 'Tap to turn them over'}</h2>
-			<div class="spread">
+			<h2>{all ? 'Added to your hand' : cards.length === 1 ? 'Tap to turn it over' : 'Tap to turn them over'}</h2>
+			<div class="spread" style="--w: {cards.length > 3 ? 102 : 136}px">
 				{#each cards as c, i (i)}
 					<button class="flip {CARDS[c.kind].rarity}" class:up={turned[i]} style="--d: {i * 0.09}s" onclick={() => turn(i)} aria-label={turned[i] ? CARDS[c.kind].name : `Card ${i + 1}, face down`}>
-						<span class="inner"><span class="side b"><CardFace kind={c.kind} size={136} back /></span><span class="side f"><CardFace kind={c.kind} size={136} /></span></span>
+						<span class="inner"><span class="side b"><CardFace kind={c.kind} size={cards.length > 3 ? 102 : 136} back /></span><span class="side f"><CardFace kind={c.kind} size={cards.length > 3 ? 102 : 136} /></span></span>
 					</button>
 				{/each}
 			</div>
 			{#if all}
 				{#if xp}<p class="soft">Your hand is full at {HAND_MAX}, so the extra {xp / 40 > 1 ? 'cards' : 'card'} became {xp} XP.</p>{/if}
-				<p class="soft small">Use one card a day, in the middle of a round.</p>
-				<button class="btn" onclick={onhome}>Done</button>
+				<p class="soft small">Use one card a day, before or during a round.</p>
+				{#if which === 'welcome' && t.me.packReady}
+					<button class="btn" onclick={onweekly}>Open your weekly pack too</button>
+					<button class="btn plain" onclick={onhome}>Later</button>
+				{:else}
+					<div class="next"><NextPack at={t.me.nextPackAt} {skew} /></div>
+					<button class="btn" onclick={onhome}>Done</button>
+				{/if}
 			{/if}
 		{:else if had}
-			<h2>Your weekly pack</h2>
+			<h2>{which === 'welcome' ? 'Welcome! This one’s on us' : 'Your weekly pack'}</h2>
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
 			<div class="pack" class:open={phase === 'opening'} bind:this={pack} onpointerdown={down} onpointermove={move} onpointerup={up} onpointercancel={up} style="--tear: {tear}">
 				<span class="lid"><i></i></span>
-				<span class="face"><Logo word={false} size={92} /><b>{3 + Math.min(1, t.me.bonusCards)} power-ups</b></span>
+				<span class="face"><Logo word={false} size={92} /><b>{inside} power-up{inside === 1 ? '' : 's'}</b></span>
 			</div>
 			<p class="soft">{problem || 'Drag across the top to tear it open.'}</p>
 			<button class="btn plain" onclick={open}>Or open it for me</button>
 		{:else}
 			<h2>No pack just now</h2>
-			<p class="soft">The next one arrives on Monday, in {clock(t.me.nextPackAt - Date.now() - skew)}. Finish all seven days of a week for an extra card in it.</p>
+			<div class="next"><NextPack at={t.me.nextPackAt} {skew} /></div>
+			<p class="soft">Packs arrive on Mondays. Finish all seven days of a week for an extra card in the next.</p>
 			<button class="btn" onclick={onhome}>Back to today</button>
 		{/if}
 
@@ -110,6 +119,7 @@
 </div>
 
 <style>
+	.next { width: min(100%, 360px); }
 	.middle { align-items: center; text-align: center; padding-top: 8px; }
 	.pack { position: relative; width: 210px; height: 290px; margin: 18px 0 6px; touch-action: none; cursor: grab; animation: float 3s ease-in-out infinite; }
 	.face { position: absolute; inset: 42px 0 0; display: grid; place-content: center; justify-items: center; gap: 12px; border-radius: 0 0 22px 22px; background: linear-gradient(150deg, #ff7dc0, #b98aff 35%, #45a3ff 65%, #37d688); color: #15161a; font-size: 18px; transition: transform 0.45s ease-in, opacity 0.45s; }
@@ -120,9 +130,9 @@
 	.open .lid { transform: translate(70px, -120px) rotate(60deg); opacity: 0; transition: transform 0.45s ease-out, opacity 0.45s; }
 	.open .face { transform: translateY(60px) scale(0.9); opacity: 0; }
 	@keyframes float { 50% { transform: translateY(-7px) rotate(1deg); } }
-	.spread { display: flex; flex-wrap: wrap; justify-content: center; gap: 14px; padding: 18px 0 8px; perspective: 1100px; }
+	.spread { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; padding: 18px 0 8px; perspective: 1100px; }
 	.flip { padding: 0; border: 0; background: none; animation: deal 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.15) both; animation-delay: var(--d); }
-	.inner { position: relative; display: block; width: 136px; height: 204px; transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1.1); }
+	.inner { position: relative; display: block; width: var(--w); height: calc(var(--w) * 1.5); transform-style: preserve-3d; transition: transform 0.5s cubic-bezier(0.3, 0.8, 0.3, 1.1); }
 	.up .inner { transform: rotateY(180deg); }
 	.side { position: absolute; inset: 0; backface-visibility: hidden; }
 	.f { transform: rotateY(180deg); }

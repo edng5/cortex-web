@@ -1,4 +1,5 @@
-// Reasoning: gates and wires, reading a little program, AND/OR/NOT, drawing the best route, riddles.
+// Reasoning: gates and wires, reading a little program, AND/OR/NOT, the Tower of Hanoi, drawing the best
+// route, riddles.
 import { RIDDLES } from '../data/quiz';
 import { type Answer, type Ask, type Makers, type Rng, type SeriesSecret, answers, askAll, cap, clamp, fresh, hash, lastTwo, list, match, num, outOfFour, outOfTwo, scoreSeries, text } from '../kit';
 
@@ -130,7 +131,61 @@ function cheapest(n: number, edges: [number, number, number][], to: number) {
 	return { way, best: cost[to] as number };
 }
 
+// ── Tower of Hanoi: blocks 0 (narrowest) and up, on three posts ──
+/** Every way the blocks can stand, with how many moves it is from all of them on `goal`. */
+function hanoiMap(n: number, goal: number): Map<string, number> {
+	const far = new Map([[Array(n).fill(goal).join(''), 0]]);
+	for (const [s, d] of far) for (const t of hanoiNext([...s].map(Number))) if (!far.has(t.at.join(''))) far.set(t.at.join(''), d + 1);
+	return far;
+}
+/** Where one move can get to from here. */
+function hanoiNext(at: number[]): { at: number[]; move: [number, number] }[] {
+	const out: { at: number[]; move: [number, number] }[] = [];
+	for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) {
+		const i = at.indexOf(a), j = at.indexOf(b);
+		if (a === b || i < 0 || (j >= 0 && j < i)) continue;
+		out.push({ at: at.map((x, k) => (k === i ? b : x)), move: [a, b] });
+	}
+	return out;
+}
+interface Hanoi { at: number[]; goal: number; min: number; way: [number, number][] }
+
 export const reason: Makers = {
+	hanoi: {
+		make(r, used) {
+			for (let t = 0; ; t++) {
+				// Sometimes the tower everyone knows, more often caught part-way: either way, about the same work.
+				const n = r.chance(0.5) ? 4 : 5, goal = r.int(0, 2), far = hanoiMap(n, goal);
+				const at = n === 4 && r.chance(0.35) ? Array(4).fill((goal + r.int(1, 2)) % 3) : Array.from({ length: n }, () => r.int(0, 2));
+				const min = far.get(at.join(''))!;
+				if (min < 11 || min > 19 || (t < 200 && used.has(`${at.join('')}${goal}`))) continue;
+				const way: [number, number][] = [];
+				for (let now = at; far.get(now.join(''))! > 0; ) {
+					const next = hanoiNext(now).find((x) => far.get(x.at.join(''))! < far.get(now.join(''))!)!;
+					way.push(next.move);
+					now = next.at;
+				}
+				return { key: `${at.join('')}${goal}`, pub: { at, goal }, secret: { at, goal, min, way } };
+			}
+		},
+		score(s: Hanoi, answer) {
+			let at = s.at, n = 0;
+			const there = (a: number[]) => a.every((x) => x === s.goal);
+			for (const m of list(answer, 300)) {
+				const [a, b] = list(m, 2).map(num), next = hanoiNext(at).find((x) => x.move[0] === a && x.move[1] === b);
+				if (!next || there(at)) break;
+				at = next.at;
+				n++;
+			}
+			const best = `${s.min} moves`, reveal = { min: s.min, first: s.way.slice(0, 3) };
+			if (!there(at)) {
+				const left = hanoiMap(s.at.length, s.goal).get(at.join(''))!;
+				return { base: clamp(Math.round(38 * (1 - left / s.min)), 0, 35), you: n ? `${left} move${left === 1 ? '' : 's'} to go` : 'Didn’t start', best, reveal };
+			}
+			return { base: n <= s.min ? 100 : clamp(Math.round(100 * (s.min / n) ** 1.1), 45, 97), you: `${n} moves`, best, note: n <= s.min ? 'It can’t be done in fewer.' : undefined, reveal };
+		},
+		hint: (s: Hanoi) => `It can be done in ${s.min} moves. Start with ${['left', 'middle', 'right'][s.way[0][0]]} to ${['left', 'middle', 'right'][s.way[0][1]]}.`
+	},
 	gates: {
 		make(r) {
 			for (;;) {

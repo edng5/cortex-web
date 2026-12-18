@@ -44,7 +44,6 @@ export const POP: Record<Shelf, Q[]> = {
 		['Who is hiding among the crew in Among Us?', 'An impostor', 'A spy', 'A ghost', 'A robot'],
 		['Which underwater city is in BioShock?', 'Rapture', 'Columbia', 'Midgar', 'Vice City'],
 		['Which AI promises you cake in Portal?', 'GLaDOS', 'Cortana', 'SHODAN', 'EDI'],
-		['Which Pokémon is number 1 in the Pokédex?', 'Bulbasaur', 'Pikachu', 'Charmander', 'Mew'],
 		['What money do the Sims use?', 'Simoleons', 'Gil', 'Rupees', 'Bells'],
 		['Geralt of Rivia stars in which series?', 'The Witcher', 'Dark Souls', 'Dragon Age', 'Fable'],
 		['Which game drops players from a Battle Bus?', 'Fortnite', 'PUBG', 'Apex Legends', 'Overwatch'],
@@ -87,6 +86,26 @@ export const POP: Record<Shelf, Q[]> = {
 		['Which actor voices Woody in Toy Story?', 'Tom Hanks', 'Tim Allen', 'Billy Crystal', 'John Goodman']
 	]
 };
+
+/** Pokémon, for Pop Quiz: one now and then, in place of a question about another game. (Words only: the pictures and sounds aren't ours.) */
+export const POKEMON: Q[] = [
+	['Which Pokémon is number 1 in the Pokédex?', 'Bulbasaur', 'Pikachu', 'Charmander', 'Mew'],
+	['What type of Pokémon is Pikachu?', 'Electric', 'Fire', 'Normal', 'Psychic'],
+	['Which Pokémon evolves into Gyarados?', 'Magikarp', 'Goldeen', 'Horsea', 'Staryu'],
+	['Who is Ash’s partner in the Pokémon TV series?', 'Pikachu', 'Eevee', 'Squirtle', 'Meowth'],
+	['Which of these is a Fire-type starter Pokémon?', 'Charmander', 'Squirtle', 'Bulbasaur', 'Pikachu'],
+	['Which stone turns Pikachu into Raichu?', 'Thunder Stone', 'Fire Stone', 'Moon Stone', 'Water Stone'],
+	['Which Pokémon can become Vaporeon, Jolteon or Flareon?', 'Eevee', 'Ditto', 'Vulpix', 'Porygon'],
+	['Which villains keep chasing Ash’s Pikachu?', 'Team Rocket', 'Team Magma', 'Team Galactic', 'Team Skull'],
+	['Which pink, blob-like Pokémon can turn into any other?', 'Ditto', 'Jigglypuff', 'Clefairy', 'Slowpoke'],
+	['Which Pokémon did scientists make from Mew’s DNA?', 'Mewtwo', 'Lugia', 'Zapdos', 'Dragonite'],
+	['Which region are the first Pokémon games set in?', 'Kanto', 'Johto', 'Hoenn', 'Sinnoh'],
+	['In which year did Pokémon GO come out?', '2016', '2010', '2013', '2019'],
+	['How does Jigglypuff send people to sleep?', 'By singing', 'By dancing', 'By yawning', 'By spinning'],
+	['How many kinds of Pokémon were in the first generation?', '151', '99', '251', '386'],
+	['Which sleeping Pokémon blocks the road until you wake it?', 'Snorlax', 'Onix', 'Rhydon', 'Machamp'],
+	['What does Charmander finally grow into?', 'Charizard', 'Dragonite', 'Arcanine', 'Moltres']
+];
 
 /** Emoji Flicks: a title in emoji, by what it is. */
 export const FLICKS: Record<'film' | 'book' | 'game', [string, string][]> = {

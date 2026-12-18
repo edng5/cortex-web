@@ -65,7 +65,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			case 'peek':
 				return json(peek(p, i, day, String(b.text ?? '')));
 			case 'pack':
-				return json(openPack(p));
+				return json(openPack(p, b.which === 'welcome' ? 'welcome' : 'weekly'));
 			case 'skin':
 				setSkin(p, String(b.id ?? ''));
 				return json({ ok: true });

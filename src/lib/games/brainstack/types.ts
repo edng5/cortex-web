@@ -17,7 +17,7 @@ export type Ui =
 	| 'text' | 'numbers' | 'years' | 'order' | 'series' | 'sudoku' | 'nonogram' | 'who' | 'lights' | 'slide' | 'gems'
 	| 'chess' | 'knight' | 'target' | 'signs' | 'biggest' | 'sprint' | 'coins' | 'letters' | 'ladder' | 'lettergrid'
 	| 'flash' | 'spot' | 'choice' | 'cubes' | 'silhouette' | 'pin' | 'compass' | 'border' | 'clash' | 'algebra' | 'queens' | 'guess'
-	| 'gates' | 'route' | 'draw' | 'tiles' | 'reflex' | 'snip' | 'maze' | 'steady' | 'countup' | 'echo' | 'tapback' | 'tuneup';
+	| 'gates' | 'hanoi' | 'route' | 'draw' | 'tiles' | 'reflex' | 'snip' | 'maze' | 'steady' | 'countup' | 'echo' | 'tapback' | 'tuneup';
 
 export interface RoundInfo {
 	name: string;
@@ -65,6 +65,7 @@ export const ROUNDS = {
 	bools: { name: 'True Enough', family: 'logic', ui: 'series', seconds: 50, rule: 'AND, OR and NOT. Is the whole thing true?' },
 	route: { name: 'Shortest Route', family: 'logic', ui: 'route', seconds: 50, rule: 'Draw a loop through every stop. Shorter scores more.' },
 	tolls: { name: 'Cheapest Way', family: 'logic', ui: 'route', seconds: 50, rule: 'Draw a way across for the lowest total.' },
+	hanoi: { name: 'Tower of Hanoi', family: 'logic', ui: 'hanoi', seconds: 90, rule: 'Move every block to the flag. Never a wide one on a narrow one.' },
 	riddle: { name: 'Riddle Me', family: 'logic', ui: 'text', seconds: 60, rule: 'One riddle, one answer. A clue turns up halfway.' },
 	oddword: { name: 'Odd One Out', family: 'logic', ui: 'series', seconds: 60, rule: 'Three belong together. Tap the one that doesn’t.' },
 	sudoku: { name: 'Mini Sudoku', family: 'logic', ui: 'sudoku', seconds: 150, rule: '1 to 6 once in every row, column and box.' },
@@ -145,8 +146,10 @@ export const CARDS: Record<CardId, { name: string; text: string; rarity: Rarity;
 	peek: { name: 'Crowd Peek', text: 'Check how rare an answer is before you lock it in. Three checks.', rarity: 'rare', odds: 7, when: 'any' },
 	pass: { name: 'Free Pass', text: 'Skip a round and take full points.', rarity: 'epic', odds: 2, when: 'any' }
 };
+/** Room for a welcome pack and a week's, opened together. */
 export const HAND_MAX = 6;
-export const PACK_SIZE = 3;
+/** Cards in a weekly pack: three with an account, one without; and one more after a full week. */
+export const packSize = (account: boolean, bonus: number) => (account ? 3 : 1) + Math.min(1, bonus);
 
 // ── Grades on the curve: the share of players you finished ahead of, or level with the top of ──
 export const GRADES: [number, string][] = [
@@ -294,6 +297,8 @@ export interface Me {
 	skin: string;
 	hand: Card[];
 	packReady: boolean;
+	/** The welcome pack is waiting: one for each account, the first time it's here. */
+	welcome: boolean;
 	nextPackAt: number;
 	bonusCards: number;
 	league: { tier: number; name: string } | null;

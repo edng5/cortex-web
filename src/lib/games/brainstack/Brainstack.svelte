@@ -68,6 +68,12 @@
 		settings = { ...settings, ...s };
 		saveSettings(settings);
 	};
+	/** Which pack is being opened. */
+	let pack = $state<'weekly' | 'welcome'>('weekly');
+	const toPack = (which: 'weekly' | 'welcome') => {
+		pack = which;
+		go('pack');
+	};
 	function go(s: Screen) {
 		sfx('tap');
 		screen = s;
@@ -142,15 +148,15 @@
 	{:else if !t}
 		<div class="middle"><div class="pulse"><Logo word={false} size={64} /></div></div>
 	{:else if screen === 'home'}
-		<Home {t} {skew} {next} onplay={play} onpack={() => go('pack')} onboards={() => go('boards')} onreset={refresh} onbench={dev ? () => go('bench') : undefined} />
+		<Home {t} {skew} {next} {sfx} onplay={play} onpack={toPack} onboards={() => go('boards')} onreset={refresh} onbench={dev ? () => go('bench') : undefined} />
 	{:else if screen === 'play'}
 		{#key `${benchRound?.id}${benchRound?.seed}${playing}${t.day}`}
 			<Play {t} i={benchRound ? 0 : playing} bench={benchRound} {active} {settings} {sfx} ondone={roundDone} onnext={benchRound ? () => (screen = 'bench') : afterRound} onleave={benchRound ? () => (screen = 'bench') : leavePlay} onmusic={(on) => (between = on)} onseen={(id) => keep({ seen: [...new Set([...settings.seen, id])] })} />
 		{/key}
 	{:else if screen === 'done'}
-		<Done {t} {finish} {skew} {sfx} onpack={() => go('pack')} onboards={() => go('boards')} onhome={() => ((finish = null), go('home'))} />
+		<Done {t} {finish} {skew} {sfx} onpack={toPack} onboards={() => go('boards')} onhome={() => ((finish = null), go('home'))} />
 	{:else if screen === 'pack'}
-		<Pack {t} {skew} {sfx} onopened={refresh} onhome={() => go('home')} />
+		{#key pack}<Pack {t} which={pack} {skew} {sfx} onopened={refresh} onhome={() => go('home')} onweekly={() => toPack('weekly')} />{/key}
 	{:else if screen === 'boards'}
 		<Boards {t} {sfx} />
 	{:else if screen === 'me'}

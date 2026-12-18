@@ -5,7 +5,7 @@ import { decrypt, keysConfigured } from '$lib/server/crypto';
 import { getPlayerName } from '$lib/server/player-name';
 import { maskEmail, submitScore } from '$lib/server/scores';
 import {
-	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, FAMILY_IDS, type Family, type FinishInfo, HAND_MAX, LEAGUES, type Me, PACK_SIZE, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf
+	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, FAMILY_IDS, type Family, type FinishInfo, HAND_MAX, LEAGUES, type Me, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf, packSize
 } from '$lib/games/brainstack/types';
 import { addDays, dayNow, daysBetween, resetAt, stackNo, weekOf } from './clock';
 import { type DayRound, maker, roundsFor, sample, warm } from './day';
@@ -233,6 +233,7 @@ function me(p: Player, day: string, today: string | null): Me {
 	return {
 		signedIn: !!p.user_id, name: p.user_id ? getPlayerName(p.user_id) : null, streak, best: p.best, aStreak: aStreak(p.id, day, today), safe: p.last_day === day, shields: shieldsOf(p.id),
 		xp: p.xp, ...levelOf(p.xp), days: p.days, skin: p.skin, hand: handOf(p.id), packReady: !db().prepare('SELECT 1 FROM bs_packs WHERE player = ? AND week = ?').get(p.id, week), nextPackAt: Date.parse(addDays(week, 7)), bonusCards: p.bonus,
+		welcome: !!p.user_id && !db().prepare('SELECT 1 FROM bs_packs WHERE player = ? AND week = ?').get(p.id, WELCOME),
 		league: p.user_id ? { tier, name: LEAGUES[tier] } : null
 	};
 }
@@ -442,25 +443,39 @@ export function peek(p: Player, i: number, day: string, typed: string): { ok: bo
 	return { ...m.peek(r.secret, typed.slice(0, 60), crowdOf(day, i)), left: 2 - pl.peeks };
 }
 
-/** Open this week's pack: three cards (four after a full week). More than a hand holds turn into XP. */
-export function openPack(p: Player): { cards: { kind: CardId; kept: boolean }[]; xp: number } {
-	const d = db(), day = dayNow(), week = weekOf(day);
+/** The welcome pack's place among the weekly ones. */
+const WELCOME = 'welcome';
+/**
+ * Open this week's pack: three cards with an account, one without, and one more after a full week. Or an
+ * account's one welcome pack: a Streak Shield, a rare card and any other. More than a hand holds
+ * turns into XP.
+ */
+export function openPack(p: Player, which: 'weekly' | 'welcome' = 'weekly'): { cards: { kind: CardId; kept: boolean }[]; xp: number } {
+	const d = db(), day = dayNow(), welcome = which === 'welcome';
+	if (welcome && !p.user_id) no('Log in to get your welcome pack.');
 	return d.transaction(() => {
-		const opened = d.prepare('INSERT OR IGNORE INTO bs_packs (player, week, opened_at) VALUES (?, ?, ?)').run(p.id, week, Date.now());
-		if (!opened.changes) no('You’ve opened this week’s pack. The next one arrives on Monday.');
+		const opened = d.prepare('INSERT OR IGNORE INTO bs_packs (player, week, opened_at) VALUES (?, ?, ?)').run(p.id, welcome ? WELCOME : weekOf(day), Date.now());
+		if (!opened.changes) no(welcome ? 'You’ve opened your welcome pack already.' : 'You’ve opened this week’s pack. The next one arrives on Monday.');
 		let room = HAND_MAX - handOf(p.id).length, xp = 0;
 		// No two the same in a pack.
 		const left = Object.entries(CARDS) as [CardId, (typeof CARDS)[CardId]][];
-		const cards = Array.from({ length: PACK_SIZE + Math.min(1, p.bonus) }, () => {
-			let x = crypto.randomInt(left.reduce((a, [, c]) => a + c.odds, 0) * 1000) / 1000;
-			const [[kind]] = left.splice(left.findIndex(([, c]) => (x -= c.odds) < 0), 1);
+		const draw = (from: typeof left) => {
+			let x = crypto.randomInt(from.reduce((a, [, c]) => a + c.odds, 0) * 1000) / 1000;
+			const [kind] = from[from.findIndex(([, c]) => (x -= c.odds) < 0)];
+			left.splice(left.findIndex(([k]) => k === kind), 1);
+			return kind;
+		};
+		const kinds = welcome
+			? [draw(left.filter(([k]) => k === 'shield')), draw(left.filter(([, c]) => c.rarity === 'rare' || c.rarity === 'epic')), draw(left)]
+			: Array.from({ length: packSize(!!p.user_id, p.bonus) }, () => draw(left));
+		const cards = kinds.map((kind) => {
 			const kept = room-- > 0;
 			if (kept) d.prepare('INSERT INTO bs_cards (player, kind, got_at) VALUES (?, ?, ?)').run(p.id, kind, Date.now());
 			else xp += 40;
 			if (kind === 'pass') badge(p.id, 'epic', day);
 			return { kind, kept };
 		});
-		d.prepare('UPDATE bs_players SET bonus = 0, xp = xp + ? WHERE id = ?').run(xp, p.id);
+		d.prepare('UPDATE bs_players SET bonus = ?, xp = xp + ? WHERE id = ?').run(welcome ? p.bonus : 0, xp, p.id);
 		return { cards, xp };
 	})();
 }

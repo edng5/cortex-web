@@ -4,7 +4,7 @@ import BIRTHS from '../data/births.json';
 import HISTORY from '../data/history.json';
 import LOGOS from '../data/logos.json';
 import { MEMES } from '../data/memes';
-import { CAST, FLICKS, POP, type Shelf } from '../data/pop';
+import { CAST, FLICKS, POKEMON, POP, type Shelf } from '../data/pop';
 import { GAPS, ODD, PHRASES } from '../data/quiz';
 import { ELEMENTS, type Field, GROUPS, LAB } from '../data/science';
 import { type Ask, type Makers, type Rng, type SeriesSecret, askAll, fresh, hash, lastTwo, outOfFour, outOfTwo, scoreSeries, shipped, unused } from '../kit';
@@ -127,7 +127,9 @@ export const quiz: Makers = {
 	},
 	popquiz: {
 		make(r, used) {
-			const asks = SHELVES.flatMap((s) => unused(r, POP[s], (x) => hash(x[0]), used, 2).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: s } })));
+			// Two from each shelf; now and then one of the games is Pokémon.
+			const poke = r.chance(0.4) ? unused(r, POKEMON, (x) => hash(x[0]), used, 1) : [];
+			const asks = SHELVES.flatMap((s) => [...(s === 'Games' ? poke : []), ...unused(r, POP[s], (x) => hash(x[0]), used, s === 'Games' ? 2 - poke.length : 2)].map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: s } })));
 			return askAll(r, r.shuffle(asks));
 		},
 		...four
