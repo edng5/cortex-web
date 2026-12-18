@@ -2,12 +2,13 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from './Icon.svelte';
+	import Radar from './Radar.svelte';
 	import Stack from './Stack.svelte';
 	import { ApiError, type Settings, get, post } from './api';
-	import { BADGES, FAMILIES, FAMILY_IDS, type Family, type RoundId, SKINS, type Today, info } from './types';
+	import { BADGES, FAMILY_IDS, type Family, type RoundId, SKINS, type Today, info } from './types';
 
 	let { t, settings, sfx, onsettings, onskin, onquit }: { t: Today; settings: Settings; sfx: (n: string) => void; onsettings: (s: Partial<Settings>) => void; onskin: () => Promise<void>; onquit: () => void } = $props();
-	interface Profile { families: Partial<Record<Family, { avg: number; n: number }>>; kinds: { id: RoundId; avg: number; n: number }[]; days: { day: string; total: number; grade: string }[]; badges: { badge: string; day: string }[]; bestTotal: number; day: string }
+	interface Profile { families: Partial<Record<Family, { avg: number; n: number }>>; kinds: { id: RoundId; avg: number; n: number }[]; days: { day: string; total: number; grade: string }[]; badges: { badge: string; day: string }[]; bestTotal: number; day: string; /** The day a Fresh Start wiped the graph, if one has. */ fresh: string | null }
 	let p = $state<Profile | null>(null);
 	let problem = $state('');
 	onMount(async () => {
@@ -17,12 +18,6 @@
 			problem = err instanceof ApiError ? err.message : 'Couldn’t load your page.';
 		}
 	});
-	const spoke = (i: number, v: number) => {
-		const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
-		return [Math.cos(a) * v, Math.sin(a) * v] as const;
-	};
-	const ring = (r: number) => FAMILY_IDS.map((_, i) => spoke(i, r).join(',')).join(' ');
-	const shape = $derived(FAMILY_IDS.map((f, i) => spoke(i, 12 + 68 * ((p?.families[f]?.avg ?? 0) / 100)).join(',')).join(' '));
 	const month = $derived.by(() => {
 		if (!p) return [];
 		const [y, m] = p.day.split('-').map(Number);
@@ -39,6 +34,23 @@
 		t.me.skin = id;
 		await post('skin', { id }).catch(() => {});
 		await onskin();
+	}
+	// Members can start over: everything but their cards, friends and today's stack.
+	let over = $state<'' | 'ask' | 'busy' | 'done'>('');
+	let trouble = $state('');
+	async function restart() {
+		over = 'busy';
+		trouble = '';
+		try {
+			await post('restart', {});
+			await onskin();
+			p = await get<Profile>('profile');
+			over = 'done';
+			sfx('flip4');
+		} catch (err) {
+			trouble = err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
+			over = 'ask';
+		}
 	}
 	const won = $derived(new Set(p?.badges.map((b) => b.badge)));
 </script>
@@ -63,13 +75,9 @@
 			<section class="panel">
 				<h3>Your strengths</h3>
 				{#if Object.keys(p.families).length}
-					<svg viewBox="-128 -104 256 212" aria-label="Average score in each family">
-						{#each [80, 57, 34] as r (r)}<polygon points={ring(r)} class="web" />{/each}
-						<polygon points={shape} class="mine" />
-						{#each FAMILY_IDS as f, i (f)}{@const [x, y] = spoke(i, 12 + 68 * ((p.families[f]?.avg ?? 0) / 100))}{@const [lx, ly] = spoke(i, 94)}<circle cx={x} cy={y} r="6" fill="var(--{f})" /><text x={lx} y={ly + 4} text-anchor={Math.abs(lx) < 5 ? 'middle' : lx > 0 ? 'start' : 'end'} dx={lx > 5 ? -10 : lx < -5 ? 10 : 0}>{FAMILIES[f].name.split(' ')[0]} {p.families[f]?.avg ?? '–'}</text>{/each}
-					</svg>
+					<Radar families={p.families} />
 					{#if p.kinds.length > 3}<p class="small">Best at <b>{info(p.kinds[0].id).name}</b>, with {p.kinds[0].avg} on average. Work on <b>{info(p.kinds[p.kinds.length - 1].id).name}</b>.</p>{/if}
-				{:else}<p class="soft">Play a round from each family and your shape fills in.</p>{/if}
+				{:else}<p class="soft">{p.fresh ? 'Wiped clean. ' : ''}Play a round from each family and your shape fills in.</p>{/if}
 			</section>
 			<section class="panel">
 				<h3>Blocks</h3>
@@ -85,6 +93,24 @@
 			<section class="panel">
 				<h3>Badges ({won.size} of {Object.keys(BADGES).length})</h3>
 				<div class="badges">{#each Object.entries(BADGES) as [id, b], i (id)}<div class:won={won.has(id)} style="--c: var(--{FAMILY_IDS[i % 6]})"><b>{b.name}</b><span class="small">{b.text}</span></div>{/each}</div>
+			</section>
+		{/if}
+		{#if t.me.vip}
+			<section class="panel set">
+				<h3>VIP</h3>
+				{#if over === 'done'}<p role="status">You’re back at the start. Good luck!</p>
+				{:else if over}
+					<p><b>Start over from nothing?</b></p>
+					<p class="soft small">Your level, streak, badges, history, strengths graph, league and leaderboard scores all go back to zero. Your cards, your friends and today’s stack stay. You can’t undo this.</p>
+					{#if trouble}<p class="small" role="alert">{trouble}</p>{/if}
+					<div class="pair">
+						<button class="btn" onclick={restart} disabled={over === 'busy'}>{over === 'busy' ? 'Wiping…' : 'Yes, start over'}</button>
+						<button class="btn plain" onclick={() => ((over = ''), sfx('tap'))} disabled={over === 'busy'}>Keep it all</button>
+					</div>
+				{:else}
+					<p class="soft small">As a member, you can wipe your stats and progress and begin again.</p>
+					<button class="btn plain" onclick={() => ((over = 'ask'), sfx('tap'))}>Start over</button>
+				{/if}
 			</section>
 		{/if}
 		<section class="panel set">
@@ -104,13 +130,11 @@
 	:global(.bs.light) .top3 b { color: inherit; }
 	.top3 b { font-size: 30px; line-height: 1.1; }
 	.center { text-align: center; }
+	.pair { display: flex; gap: 10px; }
+	.pair .btn { flex: 1; padding: 0 10px 4px; white-space: nowrap; }
 	.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
 	.day { display: grid; place-items: center; aspect-ratio: 1; max-height: 46px; width: 100%; border-radius: 11px; background: var(--panel-2); color: var(--soft); font-size: 14px; font-weight: 700; }
 	.day.now { box-shadow: 0 0 0 2px var(--ink); }
-	svg { width: 100%; max-height: 290px; }
-	.web { fill: none; stroke: var(--quiet); stroke-width: 1; }
-	.mine { fill: color-mix(in srgb, var(--eye) 55%, transparent); stroke: var(--eye); stroke-width: 2.5; stroke-linejoin: round; }
-	text { font: 650 11px Inter, system-ui, sans-serif; fill: var(--ink); }
 	.skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
 	.skins button { display: grid; justify-items: center; gap: 8px; padding: 12px 6px 8px; border: 3px solid transparent; border-radius: 16px; background: var(--panel-2); }
 	.skins .on { border-color: var(--knowledge); }

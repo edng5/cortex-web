@@ -137,6 +137,7 @@ export function db(): Database.Database {
 	if (!cols.includes('steps')) d.exec('ALTER TABLE bs_plays ADD COLUMN steps TEXT'); // JSON: guesses so far
 	if (!cols.includes('quiet')) d.exec('ALTER TABLE bs_plays ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0'); // 1: the quiet round, for someone who can't listen
 	if (!cols.includes('family')) d.exec('ALTER TABLE bs_plays ADD COLUMN family TEXT'); // the round's category, for the category leaders
+	if (!(d.prepare('PRAGMA table_info(bs_players)').all() as { name: string }[]).some((c) => c.name === 'fresh_at')) d.exec('ALTER TABLE bs_players ADD COLUMN fresh_at INTEGER'); // when a Fresh Start last wiped the strengths graph
 	ready = true;
 	return d;
 }

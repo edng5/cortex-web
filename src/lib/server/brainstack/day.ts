@@ -7,6 +7,7 @@ import { knowledge } from './rounds/knowledge';
 import { logic } from './rounds/logic';
 import { math } from './rounds/math';
 import { words } from './rounds/words';
+import { captcha } from './rounds/captcha';
 import { eye } from './rounds/eye';
 import { places } from './rounds/places';
 import { quiz, setDay } from './rounds/quiz';
@@ -16,7 +17,7 @@ import { sound } from './rounds/sound';
 import { newsSettled } from './news';
 import { db } from './store';
 
-const MAKERS: Makers = { ...knowledge, ...logic, ...math, ...words, ...eye, ...places, ...quiz, ...reason, ...speed, ...sound };
+const MAKERS: Makers = { ...knowledge, ...logic, ...math, ...words, ...eye, ...places, ...quiz, ...reason, ...speed, ...sound, ...captcha };
 export const maker = (id: RoundId): Maker => {
 	const m = MAKERS[id];
 	if (!m) throw new Error(`No maker for ${id}`);

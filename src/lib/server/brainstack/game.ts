@@ -5,7 +5,7 @@ import { decrypt, keysConfigured } from '$lib/server/crypto';
 import { getPlayerName } from '$lib/server/player-name';
 import { report } from './bank';
 import { isWord } from './rounds/words';
-import { maskEmail, submitScore } from '$lib/server/scores';
+import { clearScores, maskEmail, submitScore } from '$lib/server/scores';
 import {
 	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, FAMILY_IDS, type Family, type FinishInfo, HAND_MAX, LEAGUES, type Me, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf, packSize
 } from '$lib/games/brainstack/types';
@@ -20,7 +20,7 @@ const no = (msg: string): never => {
 };
 
 // ── Who's playing ──
-export interface Player { id: string; user_id: string | null; xp: number; streak: number; best: number; last_day: string | null; days: number; skin: string; bonus: number; tier: number; code: string | null }
+export interface Player { id: string; user_id: string | null; xp: number; streak: number; best: number; last_day: string | null; days: number; skin: string; bonus: number; tier: number; code: string | null; fresh_at?: number | null }
 const guestId = (vid: string) => `g:${crypto.createHash('sha256').update(vid).digest('hex').slice(0, 32)}`;
 const getPlayer = (id: string) => db().prepare('SELECT * FROM bs_players WHERE id = ?').get(id) as Player | undefined;
 
@@ -215,7 +215,7 @@ function tidy() {
 const badge = (p: string, b: string, day: string) => db().prepare('INSERT OR IGNORE INTO bs_badges (player, badge, day) VALUES (?, ?, ?)').run(p, b, day).changes > 0;
 
 // ── What a player sees ──
-const handOf = (p: string): Card[] => db().prepare("SELECT id, kind FROM bs_cards WHERE player = ? AND used_day IS NULL ORDER BY CASE kind WHEN 'pass' THEN 0 WHEN 'peek' THEN 1 WHEN 'hint' THEN 2 ELSE 3 END, id").all(p) as Card[];
+const handOf = (p: string): Card[] => db().prepare("SELECT id, kind FROM bs_cards WHERE player = ? AND used_day IS NULL ORDER BY CASE kind WHEN 'fresh' THEN -1 WHEN 'pass' THEN 0 WHEN 'peek' THEN 1 WHEN 'hint' THEN 2 ELSE 3 END, id").all(p) as Card[];
 function nameOf(p: { id: string; user_id: string | null }): string {
 	if (!p.user_id) return 'Guest';
 	const n = getPlayerName(p.user_id);
@@ -443,6 +443,7 @@ export function useCard(p: Player, i: number, day: string, cardId: number): { ro
 	const card = db().prepare('SELECT id, kind FROM bs_cards WHERE id = ? AND player = ? AND used_day IS NULL').get(cardId, p.id) as Card | undefined;
 	if (!card) throw new Refused('You don’t have that card.');
 	if (card.kind === 'shield') no('Streak Shields work by themselves.');
+	if (card.kind === 'fresh') no('Use a Fresh Start from your cards on the home screen.');
 	if (card.kind === 'peek' && !maker(r.id).peek) no('Crowd Peek works in rounds where other players’ answers count.');
 	if (card.kind === 'hint' && !maker(r.id).hint) no('There’s no hint for this round.');
 	db().transaction(() => {
@@ -464,6 +465,43 @@ export function peek(p: Player, i: number, day: string, typed: string): { ok: bo
 	return { ...m.peek(r.secret, typed.slice(0, 60), crowdOf(day, i)), left: 2 - pl.peeks };
 }
 
+/** The rounds in the strengths graph: 90 days' worth, or since it was last wiped. */
+const graphed = (p: Player) => db().prepare('SELECT day, i, base, quiet FROM bs_plays WHERE player = ? AND done_at > ? AND day >= ?').all(p.id, p.fresh_at ?? 0, addDays(dayNow(), -90)) as { day: string; i: number; base: number; quiet: number }[];
+/** Use a Fresh Start: the graph starts over. Nothing's deleted, and it isn't the day's one card. */
+export function freshStart(p: Player) {
+	const d = db();
+	d.transaction(() => {
+		const card = d.prepare("SELECT id FROM bs_cards WHERE player = ? AND kind = 'fresh' AND used_day IS NULL ORDER BY id").get(p.id) as { id: number } | undefined;
+		if (!card) throw new Refused('You don’t have that card.');
+		if (!graphed(p).length) no('Your graph is blank already. Keep the card for later.');
+		d.prepare('UPDATE bs_cards SET used_day = ? WHERE id = ?').run(dayNow(), card.id);
+		d.prepare('UPDATE bs_players SET fresh_at = ? WHERE id = ?').run(Date.now(), p.id);
+	})();
+}
+
+/**
+ * Start over, as if today were the first day: level, streak, badges, history, graph, league and
+ * scoreboard places all go. Today's stack stays as it was played (or it could be played again knowing
+ * the answers), and so do the cards and the packs already opened, and friends.
+ */
+export function restart(p: Player) {
+	tidy();
+	const d = db(), day = dayNow(), done = !!runOf(day, p.id)?.finished_at;
+	d.transaction(() => {
+		d.prepare('DELETE FROM bs_runs WHERE player = ? AND day < ?').run(p.id, day);
+		d.prepare('DELETE FROM bs_plays WHERE player = ? AND day < ?').run(p.id, day);
+		d.prepare('DELETE FROM bs_badges WHERE player = ?').run(p.id);
+		d.prepare('DELETE FROM bs_leagues WHERE player = ?').run(p.id);
+		d.prepare("UPDATE bs_players SET xp = 0, streak = ?, best = ?, days = ?, last_day = ?, skin = 'classic', tier = 0, fresh_at = ? WHERE id = ?").run(Number(done), Number(done), Number(done), done ? day : null, Date.now(), p.id);
+		if (p.user_id) clearScores(p.user_id, 'brainstack');
+	})();
+	if (done) {
+		const now = getPlayer(p.id)!;
+		if (p.user_id) joinLeague(now, day);
+		toBoards(now, day);
+	}
+}
+
 /** The welcome pack's place among the weekly ones. */
 const WELCOME = 'welcome';
 /**
@@ -477,7 +515,7 @@ export function openPack(p: Player, which: 'weekly' | 'welcome' = 'weekly'): { c
 	return d.transaction(() => {
 		const opened = d.prepare('INSERT OR IGNORE INTO bs_packs (player, week, opened_at) VALUES (?, ?, ?)').run(p.id, welcome ? WELCOME : weekOf(day), Date.now());
 		if (!opened.changes) no(welcome ? 'You’ve opened your welcome pack already.' : 'You’ve opened this week’s pack. The next one arrives on Monday.');
-		let room = HAND_MAX - handOf(p.id).length, xp = 0;
+		let room = HAND_MAX - handOf(p.id).filter((c) => c.kind !== 'fresh').length, xp = 0;
 		// No two the same in a pack.
 		const left = Object.entries(CARDS) as [CardId, (typeof CARDS)[CardId]][];
 		const draw = (from: typeof left) => {
@@ -490,7 +528,8 @@ export function openPack(p: Player, which: 'weekly' | 'welcome' = 'weekly'): { c
 			? [draw(left.filter(([k]) => k === 'shield')), draw(left.filter(([, c]) => c.rarity === 'rare' || c.rarity === 'epic')), draw(left)]
 			: Array.from({ length: packSize(!!p.user_id, p.bonus) }, () => draw(left));
 		const cards = kinds.map((kind) => {
-			const kept = room-- > 0;
+			// (There's always room for the rarest.)
+			const kept = kind === 'fresh' || room-- > 0;
 			if (kept) d.prepare('INSERT INTO bs_cards (player, kind, got_at) VALUES (?, ?, ?)').run(p.id, kind, Date.now());
 			else xp += 40;
 			if (kind === 'pass') badge(p.id, 'epic', day);
@@ -566,7 +605,7 @@ export function addFriend(p: Player, code: string): { name: string } {
 export function profile(p: Player) {
 	tidy();
 	const d = db(), day = dayNow();
-	const plays = d.prepare('SELECT day, i, base, quiet FROM bs_plays WHERE player = ? AND done_at IS NOT NULL AND day >= ?').all(p.id, addDays(day, -90)) as { day: string; i: number; base: number; quiet: number }[];
+	const plays = graphed(p);
 	const fam = new Map<string, number[]>(), kind = new Map<RoundId, number[]>();
 	for (const x of plays) {
 		const id = roundOf(x).id;
@@ -582,6 +621,7 @@ export function profile(p: Player) {
 		days: runs.map((r) => ({ day: r.day, total: r.total, grade: r.grade ?? standing(r.day, r.total, p.id).grade })),
 		badges: d.prepare('SELECT badge, day FROM bs_badges WHERE player = ? ORDER BY day').all(p.id) as { badge: string; day: string }[],
 		bestTotal: Math.max(0, ...runs.map((r) => r.total)),
+		fresh: p.fresh_at ? new Date(p.fresh_at).toISOString().slice(0, 10) : null,
 		day
 	};
 }
@@ -593,8 +633,8 @@ export function setSkin(p: Player, id: string) {
 /** May this player have this picture or recording? Only while (or after) playing its round today. */
 export function mayPic(p: Player, id: string): boolean {
 	return playsOf(dayNow(), p.id).some((x) => {
-		const pub = roundOf(x).pub as { pic?: string; items?: { pic?: string; clip?: string }[] };
-		return pub.pic === id || !!pub.items?.some?.((it) => it.pic === id || it.clip === id);
+		const pub = roundOf(x).pub as { pic?: string; items?: { pic?: string; clip?: string }[]; steps?: { pics?: string[] }[] };
+		return pub.pic === id || !!pub.items?.some?.((it) => it.pic === id || it.clip === id) || !!pub.steps?.some?.((s) => s.pics?.includes(id));
 	});
 }
 

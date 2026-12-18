@@ -85,6 +85,11 @@ export function submitScore(userId: string, game: GameId, board: number, score: 
 	return row?.best ?? score;
 }
 
+/** Take a player's scores off every board of a game. */
+export function clearScores(userId: string, game: GameId) {
+	for (const t of ['game_scores', 'game_monthly']) getDb().prepare(`DELETE FROM ${t} WHERE user_id = ? AND game = ?`).run(userId, game);
+}
+
 const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 
 type Row = { score: number; level: number | null; email_enc: string; name: string | null };

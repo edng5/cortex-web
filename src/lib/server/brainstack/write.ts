@@ -11,8 +11,10 @@
 // often open to argument for checks like these.)
 import { CLOSEST, CROWD, EMOJI, FACTS, HITS, LINKER } from './data/knowledge';
 import { CAST, FLICKS, POP, type Shelf } from './data/pop';
+import { CREATURES, type Era, MYTHS as LORE, type Tradition } from './data/lore';
 import { GAPS, ODD, PHRASES, RIDDLES } from './data/quiz';
 import { RARE } from './data/rarepick';
+import { DISHES, type Dish, LARDER } from './data/recipes';
 import { type Field, LAB } from './data/science';
 import { add, all, extra } from './bank';
 import { type Brain, type Sourced, ask, flat, grim, problem, rude, wiki } from './brain';
@@ -142,6 +144,18 @@ const SHELF: Record<Shelf, { lists: string[]; about: string; one: string; ends: 
 	Films: { lists: ['List of highest-grossing films', 'List of films voted the best'], about: 'well-known films', one: 'film', ends: ['', ' (film)', ' (franchise)', ' (film series)'] }
 };
 const KIND = { film: 'Films', book: 'Books', game: 'Games' } as const;
+/** Where each tradition's stories are listed. */
+const TALES: Record<Tradition, { lists: string[]; about: string }> = {
+	Greek: { lists: ['List of Greek mythological figures', 'Twelve Olympians', 'Labours of Hercules'], about: 'well-known Greek myths' },
+	Roman: { lists: ['List of Roman deities', 'Roman mythology'], about: 'well-known Roman myths' },
+	Norse: { lists: ['List of Norse gods and goddesses', 'Norse mythology'], about: 'well-known Norse myths' },
+	Egyptian: { lists: ['Egyptian mythology', 'Ancient Egyptian deities'], about: 'well-known Egyptian gods and myths' },
+	World: { lists: ['List of legendary creatures by type', 'List of thunder deities', 'King Arthur', 'Chinese mythology', 'Japanese mythology'], about: 'well-known myths, legends and folk tales' }
+};
+const ZOO: Record<Era, { lists: string[]; about: string }> = {
+	Prehistoric: { lists: ['Walking with Dinosaurs', 'Walking with Beasts', 'Prehistoric Planet'], about: 'dinosaurs and other well-known extinct animals' },
+	Living: { lists: ['Wikipedia:Vital articles/Level/5/Biology and health sciences/Animals'], about: 'well-known animals alive today, and what’s surprising about them' }
+};
 const VITAL = ['Wikipedia:Vital articles/Level/3'];
 const ANIMALS = ['Wikipedia:Vital articles/Level/5/Biology and health sciences/Animals'];
 /** Things people believe, and what's really so: made for True or False. */
@@ -206,6 +220,38 @@ export const BANKS: Bank[] = [
 		id: `pop:${s}`, round: 'popquiz', low: 24, have: rows(`pop:${s}`, POP[s], (x) => hash(x[0]), (x) => x[0]),
 		write: (b, have, log) => quizFrom(b, SHELF[s].lists, SHELF[s].about, have, log)
 	})),
+	...(Object.keys(LORE) as Tradition[]).map((t): Bank => ({
+		id: `myth:${t}`, round: 'myths', low: t === 'World' ? 16 : 10, have: rows(`myth:${t}`, LORE[t], (x) => hash(x[0]), (x) => x[0]),
+		write: (b, have, log) => quizFrom(b, TALES[t].lists, TALES[t].about, have, log)
+	})),
+	...(Object.keys(CREATURES) as Era[]).map((e): Bank => ({
+		id: `animal:${e}`, round: 'creatures', low: 24, have: rows(`animal:${e}`, CREATURES[e], (x) => hash(x[0]), (x) => x[0]),
+		write: (b, have, log) => quizFrom(b, ZOO[e].lists, ZOO[e].about, have, log)
+	})),
+	{
+		id: 'dishes', round: 'cooking', low: 24, have: rows('dishes', DISHES, (x) => hash(x[0]), (x) => x[0]),
+		async write(b, have, log) {
+			const larder = Object.keys(LARDER);
+			const drafts = await ask<{ name: string; emoji: string; from: string; has: string[]; never: string[] }>(b, `${VOICE} List famous dishes from all over the world that most people have heard of. "from": the country, such as "Italy" or "the USA". "emoji": one emoji that suits it. "has": 5 or 6 ingredients that are in practically every recipe for it. "never": 8 ingredients that hardly any recipe for it has, though someone might guess them: nothing that some cooks do add. Use only ingredients from this list, spelled exactly as here: ${larder.join(', ')}. If a dish needs something that isn't on the list, choose another dish.`, `${told(have)}\n\nList ten.`, obj({ name: S, emoji: S, from: S, has: LIST, never: LIST }));
+			const left = drafts.map((x) => ({ name: tidy(x?.name), emoji: String(x?.emoji ?? '').trim(), from: tidy(x?.from), has: [...new Set(x?.has ?? [])].filter((i) => i in LARDER), never: [...new Set(x?.never ?? [])].filter((i) => i in LARDER && !(x?.has ?? []).includes(i)) })).filter((x) => {
+				const wrong = !x.name || x.name.length > 34 || !x.from || x.from.length > 30 || !clean(x.name, x.from) ? 'not for this game' : !/^\p{Extended_Pictographic}/u.test(x.emoji) || x.emoji.length > 8 ? 'no picture for it' : x.has.length < 5 || x.never.length < 7 ? 'not enough on the list' : have.some((h) => alike(h, x.name)) ? 'one we have' : null;
+				if (wrong) log(`dropped: ${wrong}: ${x.name}`);
+				return !wrong;
+			});
+			if (!left.length) return [];
+			// Two cooks who haven't seen the answers sort the whole shelf, and both have to agree with it.
+			const shelves = left.map((x) => mix([...x.has, ...x.never]));
+			const cook = () => ask<{ n: number; in: string[]; maybe: string[] }>(b, 'You are an experienced cook. For each dish you get a shelf of ingredients. "in": those that nearly every recipe for the dish has. "maybe": those that only some recipes have. Leave out the ones that don’t belong. Copy the names exactly.', left.map((x, i) => `${i + 1}. ${x.name} (${x.from}): ${shelves[i].join(', ')}`).join('\n'), obj({ n: N, in: LIST, maybe: LIST }));
+			const cooks = [await cook(), await cook()];
+			return left.flatMap((x, i): Draft[] => {
+				const said = cooks.map((c) => c.find((y) => y?.n === i + 1));
+				const has = x.has.filter((k) => said.every((y) => y?.in?.includes(k))), never = x.never.filter((k) => said.every((y) => y && !y.in?.includes(k) && !y.maybe?.includes(k)));
+				if (has.length < 5 || never.length < 7) return log(`dropped: the cooks weren’t sure (${has.length} in, ${never.length} out): ${x.name}`), [];
+				const item: Dish = [x.name, x.emoji, x.from, has.join(', '), never.join(', ')];
+				return [{ item, key: hash(x.name), label: x.name }];
+			});
+		}
+	},
 	{
 		id: 'facts', round: 'facts', low: 150, have: rows('facts', FACTS, (x) => hash(x[0]), (x) => x[0]),
 		async write(b, have, log) {
@@ -468,7 +514,7 @@ export async function writeMore(b: Brain, id: string, log: Log, save = true): Pr
 }
 
 /** One bank at a time, this far apart (and sooner, or much later, if it goes wrong). */
-const EVERY = 2 * 3_600_000, AGAIN = 30 * 60_000, REST = 24 * 3_600_000;
+const EVERY = 2 * 3_600_000, AGAIN = 30 * 60_000, REST = 8 * 3_600_000;
 let nextLook = 0;
 let busy = false;
 /** Banks that gave nothing lately: left alone until then. */

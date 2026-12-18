@@ -196,6 +196,14 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
   aside. `scripts/brainstack/bank.ts` shows how full each bank is, what's been written and what's been
   reported. Not covered: Sort It and Sorting Lab (too open to argument to check this way) and everything
   that needs pictures or recordings (logos, memes, sounds, tunes, photos).
+- **Captcha**'s letters are drawn stroke by stroke on the server, so the page never holds the answer. Its photos are
+  Wikimedia Commons quality images, each looked at before use (`scripts/brainstack/fetch-captcha.mjs`) and
+  credited after the round.
+- **Members** (`MEMBER_EMAILS`) can start their Brainstack progress over from their page. Today's stack, cards and
+  opened packs stay, so it can't be used to replay a day or farm packs.
+- **Cards** are listed with their odds in `CARDS` (`src/lib/games/brainstack/types.ts`). All are played in a round
+  except Streak Shield (works by itself) and Fresh Start (the rarest: used from the home screen, it blanks the
+  strengths graph and nothing else, and takes up no room in the hand).
 - **Typed answers** put small slips right by themselves. A bigger one is asked about once ("Did you mean…?"),
   but never for a real word, so it can't give an answer away.
 - **Scores** come from the server only. Accounts' best day, best streak and monthly points in each category

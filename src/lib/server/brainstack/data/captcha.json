@@ -1,0 +1,933 @@
+[
+	{
+		"id": "f49d33b3177e",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:Miffy%27s_traffic_light_on_the_south_side_of_Lange_Viestraat_2024-11-28.jpg",
+		"by": "Andy Li",
+		"lic": "CC0"
+	},
+	{
+		"id": "b655ccc3c61a",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:Traffic_light_in_Johanneshov_spring_2008-2.JPG",
+		"by": "Leo Johannes",
+		"lic": "Public domain"
+	},
+	{
+		"id": "edc54ef8d6ab",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:Traffic_light_with_camera_(San_Prospero)_in_2024.01.jpg",
+		"by": "CAPTAIN RAJU",
+		"lic": "CC0"
+	},
+	{
+		"id": "102c47e66608",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:Traffic_light_in_Johanneshov_spring_2008-1.JPG",
+		"by": "Leo Johannes",
+		"lic": "Public domain"
+	},
+	{
+		"id": "35aa9c4be956",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:Traffic_Light_-_Realistic.jpg",
+		"by": "Mpelletier1",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "a79d99175cbe",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:The_Traffic_Light_Tree_-_geograph.org.uk_-_7395779.jpg",
+		"by": "Marathon",
+		"lic": "CC BY-SA 2.0"
+	},
+	{
+		"id": "ebaf530f3715",
+		"kind": "traffic light",
+		"page": "https://commons.wikimedia.org/wiki/File:Traffic-light_sculpture,_Westferry_Road_-_geograph.org.uk_-_2291490.jpg",
+		"by": "Christopher Hilton",
+		"lic": "CC BY-SA 2.0"
+	},
+	{
+		"id": "7841226fbd18",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:El_Gouna_Bus_R01.jpg",
+		"by": "Marc Ryckaert",
+		"lic": "CC BY 3.0"
+	},
+	{
+		"id": "ba6dabaca038",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:Sattupalle_-_Eluru_APS_RTC_bus_on_Polavaram_canal.jpg",
+		"by": "IM3847",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "b1fc3797ae6e",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:La_Ferri%C3%A8re_Airoux_86_Bus%26abri_bus_2014.jpg",
+		"by": "JLPC",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "2a5ff0bb4293",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:Private_Bus_Central_Bus_Stand_Trichy_Aug22_A7C_02324.jpg",
+		"by": "Timothy A. Gonsalves",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "d6f8851c1e39",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:Pvt_Bus_MGR_Bus_Stand_Tirunelveli_Apr22_A7C_01851.jpg",
+		"by": "Timothy A. Gonsalves",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "1158d076157b",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:DB_Regio_Bus_Mitte,_Oberursel_(LRM_20240620_145130).jpg",
+		"by": "Matti Blume",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "f52f12b95e81",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:20190918_Oxford_Bus_841.jpg",
+		"by": "User:Alex Noble",
+		"lic": "CC0"
+	},
+	{
+		"id": "fa2d392ad880",
+		"kind": "bus",
+		"page": "https://commons.wikimedia.org/wiki/File:Bus_801_Limoilou.jpg",
+		"by": "Wilfredo Rodríguez (Wilfredor)",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "f758d8cf6959",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Parked_bicycle_with_graffitied_building_facade_and_doors_in_Amsterdam.jpg",
+		"by": "Basile Morin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "9b1b93145a1a",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Commuting_by_bicycle.jpg",
+		"by": "Petar Milošević",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "6ca381334bf1",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:A_boy_with_a_bicycle.jpg",
+		"by": "Rafi Bin Tofa",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "11454a5936ba",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:2018-08-16_(707)_Old_bicycle_in_Pfunds,_Tyrol,_Austria.jpg",
+		"by": "GT1976",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "df8233077b34",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Dutch_bicycle.jpg",
+		"by": "Petar Milošević",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "efaddd1cc4e8",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Clustered_Spires_High-wheel_bicycle_race_2023_MD12.jpg",
+		"by": "Acroterion",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "d30297bbec75",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Indonesia_Farmer-on-a-bicycle-01.jpg",
+		"by": "CEphoto, Uwe Aranas",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "9731d969c3e2",
+		"kind": "bicycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Mongoose_bicycle_in_Mexico.jpg",
+		"by": "Carlos Valenzuela",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "54dbf1aa97c8",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Klagenfurt_Sankt_Ruprecht_Rosentaler_Stra%C3%9Fe_165_bunter_Hydrant_28072010_8164.jpg",
+		"by": "Johann Jaritz",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "4bc00bf055fd",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Toulouse_-_Red_fire_hydrant.jpg",
+		"by": "PierreSelim",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "71aa219b4037",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Fire_hydrant_in_Ste-Marie_Nievre_(1).jpg",
+		"by": "Tournasol7",
+		"lic": "CC BY 4.0"
+	},
+	{
+		"id": "b6e9807ce78c",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Decorative_fire_hydrant_at_Windsor_Fire_Fighter_Memorial,_Windsor,_Ontario,_2025-05-31.jpg",
+		"by": "Crisco 1492",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "7a558c440b1c",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Red_fire_hydrant,_Campo_dos_M%C3%A1rtires_da_P%C3%A1tria,_Lisbon,_Portugal_julesvernex2-2.jpg",
+		"by": "Jules Verne Times Two",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "b5eb6e7dd1e9",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Red_fire_hydrant,_Campo_dos_M%C3%A1rtires_da_P%C3%A1tria,_Lisbon,_Portugal_julesvernex2.jpg",
+		"by": "Jules Verne Times Two",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "38a75e4008c1",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Fire_hydrant_at_the_University_of_Victoria,_BC_(DSCF5631).jpg",
+		"by": "Trougnouf (Benoit Brummer)",
+		"lic": "CC BY 4.0"
+	},
+	{
+		"id": "b2b8238f57d6",
+		"kind": "fire hydrant",
+		"page": "https://commons.wikimedia.org/wiki/File:Toulouse_-_Fire_hydrant_in_Compans_Caffarelli.jpg",
+		"by": "PierreSelim",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "ba3069ec3e62",
+		"kind": "motorcycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Motorcycle_BMW_R1150rt_of_italian_police.jpg",
+		"by": "Livioandronico2013",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "38765986cd9d",
+		"kind": "motorcycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Motorcycle_stunt_Schwarz_amk.jpg",
+		"by": "AngMoKio",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "8ada3ced44b9",
+		"kind": "motorcycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Motorcycle_stunt_Schwarz_2_amk.jpg",
+		"by": "AngMoKio",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "2dc8971d2484",
+		"kind": "motorcycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Police_motorcycle_Stockholm_Marathon_2013.jpg",
+		"by": "ArildV",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "9a06ae67523b",
+		"kind": "motorcycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Volgograd_Panorama_Museum_BMW_R35_Motorcycle_2023-07-16_6585.jpg",
+		"by": "Mike1979 Russia",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "dfb61b131c8d",
+		"kind": "motorcycle",
+		"page": "https://commons.wikimedia.org/wiki/File:Quebec_police_motorcycle_at_a_demonstration.jpg",
+		"by": "Wilfredo Rodríguez (Wilfredor)",
+		"lic": "CC0"
+	},
+	{
+		"id": "861c8321a1e2",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:Fishing_boat_N%C3%B8rre_Vorup%C3%B8r_2012-11-18_cropped.jpg",
+		"by": "Slaunger",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "1d55e51ff71b",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:Rowing_boat_on_a_house_roof_-_Fira_-_Santorini_-_Greece_-_02.jpg",
+		"by": "Norbert Nagel",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "3077f938c914",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:Pilot_boat_at_Landsort_April_2012.jpg",
+		"by": "Arild Vågen",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "09cf31841c4d",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:Pirogue_and_boat_on_the_Mekong_with_colorful_sky_at_sunset_in_Luang_Prabang_Laos.jpg",
+		"by": "Basile Morin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "e7968d22f332",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:2023-05-22_01_UK_Pilot_Boat_DOVORIAN_-_MMSI_235037385_04.jpg",
+		"by": "Gordon Leggett",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "b1c51391e7e3",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:2021-07-20_02_Maine_Marine_Patrol_Boat_at_Winter_Harbor_ME_USA.jpg",
+		"by": "Gordon Leggett",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "a82838ed3fad",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:Boat_U170_Skadovsk_2012_G1.jpg",
+		"by": "George Chernilevsky",
+		"lic": "Public domain"
+	},
+	{
+		"id": "9d30ef3c3fea",
+		"kind": "boat",
+		"page": "https://commons.wikimedia.org/wiki/File:Boat_on_Mot%C5%82awa_river_in_Gda%C5%84sk.jpg",
+		"by": "John Samuel",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "c50b10aa3026",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Sydney_Harbour_Bridge_from_Circular_Quay.jpg",
+		"by": "JJ Harrison",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "477bc5c282d8",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Bow_Bridge_panorama_Central_Park_(86746p).jpg",
+		"by": "Rhododendrites",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "b6ff03782861",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Quebec_Bridge_-_Pont_de_Qu%C3%A9bec.jpg",
+		"by": "Martin St-Amant ( S23678 )",
+		"lic": "Public domain"
+	},
+	{
+		"id": "4b4c62eec4ce",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Golden_Gate_Bridge_as_seen_from_Marshall%E2%80%99s_Beach,_March_2018.jpg",
+		"by": "Frank Schulenburg",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "1d1beed8ba00",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:San_Francisco_(CA,_USA),_Golden_Gate_Bridge_--_2022_--_3023_(bw).jpg",
+		"by": "Dietmar Rabich",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "29eaa8def8e0",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Bixby_Creek_Bridge_May_2011_panorama.jpg",
+		"by": "King of Hearts",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "ce33b9a0c55d",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Maslenica_Bridge_(D_8),_Croatia.JPG",
+		"by": "Pudelek (Marcin Szala)",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "439328874038",
+		"kind": "bridge",
+		"page": "https://commons.wikimedia.org/wiki/File:Kizil_Hauzen_Bridge_2013.jpg",
+		"by": "Sj.jamali",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "77b7dac43538",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Spiral_stairs_(%D1%81%D0%BF%D0%B8%D1%80%D0%B0%D0%BB%D0%BD%D0%BE_%D1%81%D1%82%D0%B5%D0%BF%D0%B5%D0%BD%D0%B8%D1%88%D1%82%D0%B5).jpg",
+		"by": "Petar Milošević",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "3fd0589be7a5",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Stairs_waterfall_Alcazaba_gardens,_Almeria,_Spain.jpg",
+		"by": "Jebulon",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "48296fd51056",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Circular_stairs_in_Hel.jpg",
+		"by": "DerHexer",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "831068bbd4f6",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Stairs,_Alcazaba,_Almeria,_Spain.jpg",
+		"by": "Jebulon",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "9528add19ce7",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Howe_Street_Stairs,_Seattle,_June_2024.jpg",
+		"by": "Another Believer",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "c281dfc77157",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Stairs_April_2015-2.jpg",
+		"by": "Alvesgaspar",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "f3a53e2f4b62",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Hamburg_Hirschfeldstr_Stairs.jpg",
+		"by": "KaiBorgeest",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "553c56019178",
+		"kind": "stairs",
+		"page": "https://commons.wikimedia.org/wiki/File:Howe_Street_Stairs,_Seattle,_Washington,_2024.jpg",
+		"by": "Another Believer",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "d97c04e07a89",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Animal_zebra_crossing.jpg",
+		"by": "Kreuzschnabel",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "d71e03f75662",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Zebra_crossing_on_Jalan_Sultan_Omar_Ali_at_Seria,_Brunei.jpg",
+		"by": "Yu Chu Chin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "dc87e0594359",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Abbey_Road_(Zebra_Crossing)_-_panoramio.jpg",
+		"by": "andresrueda",
+		"lic": "CC BY 3.0"
+	},
+	{
+		"id": "6a2aa434a420",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Abbey_Road_zebra_crossing_in_London,_England,_UK,_on_13_August_2024.jpg",
+		"by": "MatthewHoobin",
+		"lic": "CC BY 4.0"
+	},
+	{
+		"id": "a6e91fa48d4b",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Abbey_Road_zebra_crossing,_24-11-2015.jpg",
+		"by": "Peter Heeling",
+		"lic": "CC0"
+	},
+	{
+		"id": "c4eb1d2cc7d4",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Zebra_crossing_over_Brandensteininkatu_on_an_afternoon_in_April_2025.jpg",
+		"by": "JIP",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "81dc73352b4e",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Abbey_Road_zebra_crossing_2025-08-05.jpg",
+		"by": "Alex Hoekerd",
+		"lic": "CC0"
+	},
+	{
+		"id": "3ffada7e48e6",
+		"kind": "crossing",
+		"page": "https://commons.wikimedia.org/wiki/File:Zebra_crossing_in_Blaengarw_-_geograph.org.uk_-_4120334.jpg",
+		"by": "Jaggery",
+		"lic": "CC BY-SA 2.0"
+	},
+	{
+		"id": "0572b52297b7",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:Tractor_John_Deere_6320_with_front_and_rear_mower_cutting_grass.jpg",
+		"by": "Petar Milošević",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "0878a2012510",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:Allis-Chalmers_tractor_1937.JPG",
+		"by": "Dominicus Johannes Bergsma",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "7612080bbf38",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:YuMZ-6KL_tractor_2011_G1.jpg",
+		"by": "George Chernilevsky",
+		"lic": "Public domain"
+	},
+	{
+		"id": "8dc17f17a633",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:Sonalika_Baagban_DI-30Rx_Tractor_Left_Front_Coorg_Feb24_A7C_09555.jpg",
+		"by": "Timothy A. Gonsalves",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "e96dc66f4fa3",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:Oliver_66_tractor_MD4.jpg",
+		"by": "Acroterion",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "9d44fdaa7bb3",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:MTZ-80_tractor_2011_G3.jpg",
+		"by": "George Chernilevsky",
+		"lic": "Public domain"
+	},
+	{
+		"id": "77a4cb63f72a",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:Ferguson_40_tractor_MD1.jpg",
+		"by": "Acroterion",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "2026a2fcd4a3",
+		"kind": "tractor",
+		"page": "https://commons.wikimedia.org/wiki/File:John_Deere_6155M_tractor_MD1.jpg",
+		"by": "Acroterion",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "f4fb6cdcbbc1",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:7122_series_train_(9).JPG",
+		"by": "David Orlovic",
+		"lic": "Public domain"
+	},
+	{
+		"id": "208462135344",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:Locomotive_EPL2T_on_train_station_in_Donetsk.jpg",
+		"by": "Andrey Butko",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "6991a646aab1",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:S%C5%BE_series_711_train_(green_08).JPG",
+		"by": "Orlovic",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "32213fa227ab",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:Sagano_Romantic_Train.jpg",
+		"by": "Streetdeck",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "8bf48c4c81ff",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:Slovenian_Railways_freight_train.JPG",
+		"by": "Petar Milošević",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "5505d0cc0977",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:Gda%C5%84sk_G%C5%82%C3%B3wny,_poci%C4%85g_do_L%C4%99borka_(train_face_at_Danzig_train_station).jpg",
+		"by": "Juan de Vojníkov",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "1dd4fed17df4",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:High-speed_train_at_platform_in_Milano_Stazione_Centrale.jpg",
+		"by": "Daniel Case",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "995892f6aff2",
+		"kind": "train",
+		"page": "https://commons.wikimedia.org/wiki/File:ASEA_X10_train_at_Karlberg_station_in_Stockholm.JPG",
+		"by": "Alexandar Vujadinovic",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "5a2d14f76679",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Felis_catus-cat_on_snow.jpg",
+		"by": "Von.grzanka",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "c842315057b1",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Cat_in_Efremov,_Russia1.jpg",
+		"by": "Юрий Д.К.",
+		"lic": "CC BY 4.0"
+	},
+	{
+		"id": "633b30a951a9",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Cat_in_Notre_Dame_college_Dhaka.jpg",
+		"by": "Wasiul Bahar",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "8909a72b3884",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Black_and_white_cat%E2%80%93IMG_6332_02.jpg",
+		"by": "Kızıl",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "0cfb1b581927",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Tabby_cat%E2%80%93IMG_6135_02.jpg",
+		"by": "Kızıl",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "58a86235f22c",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Blue_and_white_tabby_cat%E2%80%93IMG_6442_02.jpg",
+		"by": "Kızıl",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "714422874cd8",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:Larry_the_cat_sitting_on_a_bed_(DSC_0010).jpg",
+		"by": "Trougnouf (Benoit Brummer)",
+		"lic": "CC BY 4.0"
+	},
+	{
+		"id": "842b735d8b2d",
+		"kind": "cat",
+		"page": "https://commons.wikimedia.org/wiki/File:20160729_-_Stray_cat_-_Mandalay_Hill_-_Mandalay,_Myanmar_-_5862.jpg",
+		"by": "Jakub Hałun",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "e7b4a38e3cd9",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Samoyed_dog_two_year_old_female_dllu.jpg",
+		"by": "Dllu",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "36d672b1f84c",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Liver_yellow_dog_in_the_water_looking_at_viewer_at_golden_hour_in_Don_Det_Laos.jpg",
+		"by": "Basile Morin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "2d836a587069",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Maltese_Dog_1.jpg",
+		"by": "Alfredo Borba",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "7393e652c691",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Mucuchies_dog_in_%C3%81vila_Mont_cut_version.jpg",
+		"by": "Wilfredo Rodríguez (Wilfredor)",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "df0273445b70",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Stray_German_Shepherd_Dog.jpg",
+		"by": "Satdeep Gill",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "3ae8eff3ccbe",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:20110425_German_Shepherd_Dog_8505.jpg",
+		"by": "Jakub Hałun",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "6e07aa19bdec",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Young_mixed-breed_dog_(aka).jpg",
+		"by": "André Karwath aka Aka",
+		"lic": "CC BY-SA 2.5"
+	},
+	{
+		"id": "a504c388c3a3",
+		"kind": "dog",
+		"page": "https://commons.wikimedia.org/wiki/File:Australian_Cattle_Dog_Lab_mix_at_Old_Fisherman%27s_Wharf.jpg",
+		"by": "Grendelkhan",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "66fb3394457d",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Female_Mallard_Duck_Rest_3.jpg",
+		"by": "Acarpentier",
+		"lic": "CC BY 3.0"
+	},
+	{
+		"id": "e2c1c9a2d59c",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Male_mallard_duck_2.jpg",
+		"by": "Acarpentier",
+		"lic": "CC BY 3.0"
+	},
+	{
+		"id": "c846a931e0a1",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Wood_duck_female_(73468).jpg",
+		"by": "Rhododendrites",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "13ef5337f53a",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Wood_duck_drake_vocalizing_in_Central_Park_(86815).jpg",
+		"by": "Rhododendrites",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "1867df624988",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Tufted_duck_in_Sakai,_Osaka,_February_2016.jpg",
+		"by": "Laitche",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "53a4f955887b",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Spot-billed_duck_at_Expo%E2%80%9970_Commemorative_Park_in_Osaka,_November_2015_II.jpg",
+		"by": "Laitche",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "20231cb084b0",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Mandarin_duck_(Aix_galericulata).jpg",
+		"by": "Alexis Lours",
+		"lic": "CC BY 4.0"
+	},
+	{
+		"id": "2b807ef3bbb4",
+		"kind": "duck",
+		"page": "https://commons.wikimedia.org/wiki/File:Domestic_duck_bathing_and_splashing_in_a_pond_at_golden_hour_in_Don_Det_Laos_-_side_view.jpg",
+		"by": "Basile Morin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "75e3a999e8bc",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot-air_balloon_in_Tambov_-_02.jpg",
+		"by": "Alexander Novikov",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "6591a6250f42",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_IMGP0344a.jpg",
+		"by": "Alexey V. Kurochkin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "17fa31da4dbc",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_-_Trakai,_LTU.jpg",
+		"by": "Pudelek (Marcin Szala)",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "6a62e3483c81",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_over_Cappadocia,_Turkey.JPG",
+		"by": "MusikAnimal",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "be386f040427",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_in_Cappadocia_01.jpg",
+		"by": "Bernard Gagnon",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "1cd9a3f59016",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_in_Cappadocia_02.jpg",
+		"by": "Bernard Gagnon",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "ea63a6117069",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_IMGP0348a.jpg",
+		"by": "Alexey V. Kurochkin",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "e6b71ccf5dc1",
+		"kind": "balloon",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloon_ride_at_sunrise_in_Cappadocia_3.JPG",
+		"by": "Wolfgang Moroder",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "feecda45073e",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Kiipsaare_leaning_lighthouse.jpg",
+		"by": "Abrget47j",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "99e76d35c115",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Landsort_lighthouse_2012b.jpg",
+		"by": "ArildV",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "8c3db69586db",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Wind_Point_Lighthouse_071104.jpg",
+		"by": "User:JeremyA",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "26c54e5a7a65",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Cap_Leucate_-_lighthouse_01.jpg",
+		"by": "H. Zell",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "0286fddff29b",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:La_Martre_lighthouse_-_La_Martre,_QC,_CA_-_16-06-2013.jpg",
+		"by": "Letartean",
+		"lic": "CC BY 3.0"
+	},
+	{
+		"id": "86423b8a952f",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Rubha_nan_Gall_lighthouse_and_MV_Clansman_ferry.jpg",
+		"by": "Colin",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "287fa82ee644",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Pigeon_Point_Lighthouse_(2016).jpg",
+		"by": "Frank Schulenburg",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "69a8796f6788",
+		"kind": "lighthouse",
+		"page": "https://commons.wikimedia.org/wiki/File:Landsort_Lighthouse_August_2013_09.jpg",
+		"by": "Arild Vågen",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "ce0cdf01055c",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Brill_windmill_April_2017.jpg",
+		"by": "DeFacto",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "9f2374ea31ac",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Chesterton_Windmill,_Chesterton_-_2016.jpg",
+		"by": "DeFacto",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "acba81d265c9",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Cobstone_Windmill.jpg",
+		"by": "DeFacto",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "908864fb2ba8",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:El_Perell%C3%B3_-_Windmill.jpg",
+		"by": "Hans Hillewaert",
+		"lic": "CC BY-SA 3.0"
+	},
+	{
+		"id": "240184d8ba45",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Windmill_Kottmarsdorf_LC0035.jpg",
+		"by": "Jörg Hempel",
+		"lic": "CC BY-SA 2.0 de"
+	},
+	{
+		"id": "4751d2b1d69a",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Windmill_of_the_Redounel_in_La_Couvertoirade_(2).jpg",
+		"by": "Krzysztof Golik",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "8cbcab01611e",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Blennerville_Windmill,_Southwest_view_20150803_1.jpg",
+		"by": "DXR",
+		"lic": "CC BY-SA 4.0"
+	},
+	{
+		"id": "17705b235571",
+		"kind": "windmill",
+		"page": "https://commons.wikimedia.org/wiki/File:Windmill_of_the_Redounel_in_La_Couvertoirade_(7).jpg",
+		"by": "Krzysztof Golik",
+		"lic": "CC BY-SA 4.0"
+	}
+]

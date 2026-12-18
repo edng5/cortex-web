@@ -19,6 +19,9 @@ import { problem } from '../../src/lib/server/brainstack/brain';
 
 // (A database of its own, so the real one isn't touched.)
 process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bs-check-')), 'check.db');
+import CAPTCHA from '../../src/lib/server/brainstack/data/captcha.json';
+import { CREATURES, MYTHS } from '../../src/lib/server/brainstack/data/lore';
+import { DISHES, LARDER } from '../../src/lib/server/brainstack/data/recipes';
 import { marks } from '../../src/lib/server/brainstack/rounds/words';
 import { checkPlaces } from '../../src/lib/server/brainstack/rounds/places';
 
@@ -32,7 +35,7 @@ const solve: Partial<Record<RoundId, (s: any, p: any) => unknown>> = {
 	flash: (s) => s.on, spot: (s) => s.changed, rotate: (s) => s.right, oddone: (s) => s.right, cubes: (s) => s.total, clash: (s) => s.a, pindrop: (s) => s.map((c: any) => [c.lat, c.lon]), snapshot: (s) => [s.lat, s.lon], compass: (s) => s.deg, border: (s, p) => maker('border').score(s, undefined, { left: 1, crowd: none, pub: p }).best.split(' → ').slice(1),
 	gates: (s) => s.lit, hanoi: (s) => s.way, route: (s) => s.best, tolls: (s) => s.way, riddle: (s) => s.a[0].name, draw: (s) => sketchExample(s.word).map((x) => x.split(/[ ,]/).map(Number)),
 	tiles: (s) => s.rows, reflex: (s) => s.goes.map((g: any) => (g.red ? null : 230)), snip: (s) => s.cuts.map((cuts: any, l: number) => ({ l, cuts })), maze: (s) => s.way, steady: () => Array(10).fill(50), countup: () => [20, 0],
-	echo: (s) => [3, 4, 5, 6, 7, 8].map((n) => s.seq.slice(0, n)), tapback: (s) => s.beats, tuneup: (s) => s.notes
+	echo: (s) => [3, 4, 5, 6, 7, 8].map((n) => s.seq.slice(0, n)), tapback: (s) => s.beats, tuneup: (s) => s.notes, playback: (s) => s.tunes, cooking: (s) => s.right, captcha: (s) => s.steps.map((x: any) => x.word ?? x.on)
 };
 /** Quick-question rounds all mark the same way. */
 const SERIES = (id: RoundId) => info(id).ui === 'series';
@@ -166,6 +169,29 @@ for (let d = 0; d < 400; d++) {
 	recent.length = Math.min(recent.length, 6);
 }
 console.log('400 lineups in', Math.round(performance.now() - t0), 'ms; times each came up:', [...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+// Recipes: every ingredient has a picture, and nothing is both in and out. Myths and animals: like the other quizzes.
+for (const [name, , , has, not] of DISHES) {
+	const a = has.split(', '), b = not.split(', '), lost = [...a, ...b].filter((x) => !(x in LARDER));
+	if (lost.length || a.length < 4 || a.length + b.length < 12 || new Set([...a, ...b]).size !== a.length + b.length) {
+		bad++;
+		console.log('BAD RECIPE', name, lost.join(', '), a.length, b.length);
+	}
+}
+twice('dishes', DISHES.map((d) => d[0]));
+for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES)]) {
+	clean(l, p.map((x) => x.slice(1)));
+	twice(l, p.map((x) => x[0]));
+}
+// Captcha's photos are all here, credited, and enough of each kind.
+{
+	const photos = CAPTCHA as { id: string; kind: string; by: string; lic: string; page: string }[], per = new Map<string, number>();
+	for (const x of photos) per.set(x.kind, (per.get(x.kind) ?? 0) + 1);
+	const lost = photos.filter((x) => !x.by || !x.lic || !x.page || !fs.existsSync(`data/brainstack/pics/${x.id}.jpg`));
+	if (lost.length || [...per.values()].some((n) => n < 5)) {
+		bad++;
+		console.log('BAD PHOTOS', lost.length, [...per].map((x) => x.join(' ')).join(', '));
+	}
+}
 // Rare Pick's worked-out prompts: plenty of them, and each list is what it says.
 {
 	const { twists } = await import('../../src/lib/server/brainstack/write'), all = twists(), get = (q: string) => all.find((x) => x[0] === q)?.[1];

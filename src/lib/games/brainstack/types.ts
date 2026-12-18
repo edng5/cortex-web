@@ -17,7 +17,7 @@ export type Ui =
 	| 'text' | 'numbers' | 'years' | 'order' | 'series' | 'sudoku' | 'nonogram' | 'who' | 'lights' | 'slide' | 'gems'
 	| 'chess' | 'knight' | 'target' | 'signs' | 'biggest' | 'sprint' | 'coins' | 'letters' | 'ladder' | 'lettergrid'
 	| 'flash' | 'spot' | 'choice' | 'cubes' | 'silhouette' | 'pin' | 'compass' | 'border' | 'clash' | 'algebra' | 'queens' | 'guess'
-	| 'gates' | 'hanoi' | 'route' | 'draw' | 'tiles' | 'reflex' | 'snip' | 'maze' | 'steady' | 'countup' | 'echo' | 'tapback' | 'tuneup';
+	| 'gates' | 'hanoi' | 'route' | 'draw' | 'tiles' | 'reflex' | 'snip' | 'maze' | 'steady' | 'countup' | 'echo' | 'tapback' | 'tuneup' | 'piano' | 'captcha' | 'pantry';
 
 export interface RoundInfo {
 	name: string;
@@ -53,6 +53,9 @@ export const ROUNDS = {
 	popquiz: { name: 'Pop Quiz', family: 'knowledge', ui: 'series', seconds: 60, rule: 'Books, games and films.' },
 	flicks: { name: 'Emoji Flicks', family: 'knowledge', ui: 'series', seconds: 45, rule: 'Name the film, book or game from its emoji.' },
 	whoseworld: { name: 'Whose World', family: 'knowledge', ui: 'series', seconds: 45, rule: 'Match each character to their story.' },
+	myths: { name: 'Myths & Legends', family: 'knowledge', ui: 'series', seconds: 60, rule: 'Greek, Roman, Norse and Egyptian gods, and tales from everywhere else.' },
+	creatures: { name: 'Creature Quiz', family: 'knowledge', ui: 'series', seconds: 60, rule: 'Animals of today, and some long gone.' },
+	cooking: { name: 'What’s Cooking', family: 'knowledge', ui: 'pantry', seconds: 75, rule: 'Three dishes. Pick what goes in each one.' },
 	pindrop: { name: 'Pin Drop', family: 'knowledge', ui: 'pin', seconds: 35, rule: 'Put a pin on the city. Closer scores more.', place: true },
 	snapshot: { name: 'Snapshot', family: 'knowledge', ui: 'pin', seconds: 50, rule: 'Where was this taken? Pin it.', place: true },
 	above: { name: 'From Above', family: 'knowledge', ui: 'series', seconds: 50, rule: 'Four places seen from space. Pick each one.', place: true },
@@ -96,6 +99,7 @@ export const ROUNDS = {
 	logo: { name: 'Logo Quiz', family: 'eye', ui: 'series', seconds: 45, rule: 'Whose logo is it?' },
 	meme: { name: 'Meme Check', family: 'eye', ui: 'series', seconds: 50, rule: 'Famous memes, acted out by stick figures.' },
 	draw: { name: 'Quick Sketch', family: 'eye', ui: 'draw', seconds: 45, rule: 'Draw it so the judge can tell what it is.' },
+	captcha: { name: 'Captcha', family: 'eye', ui: 'captcha', seconds: 75, rule: 'Read the letters, find the pictures. Prove you’re not a robot.' },
 	flash: { name: 'Flash Grid', family: 'eye', ui: 'flash', seconds: 40, rule: 'Memorise the pattern, then rebuild it.' },
 	spot: { name: 'Spot the Change', family: 'eye', ui: 'spot', seconds: 50, rule: 'Find the five things that differ.' },
 	rotate: { name: 'Rotate Match', family: 'eye', ui: 'choice', seconds: 45, rule: 'Which one is the same shape, turned?' },
@@ -111,11 +115,12 @@ export const ROUNDS = {
 	countup: { name: 'Count Up', family: 'speed', ui: 'countup', seconds: 40, rule: 'Tap the numbers in order, 1 to 20.' },
 	// Auditory
 	echo: { name: 'Echo', family: 'sound', ui: 'echo', seconds: 75, rule: 'Play the melody back. It grows each time.' },
+	playback: { name: 'Play the Notes', family: 'sound', ui: 'piano', seconds: 100, rule: 'Hear 4, then 6, then 8 notes. Play them back on the piano.' },
 	soundid: { name: 'Name That Sound', family: 'sound', ui: 'series', seconds: 60, rule: 'What’s making that noise?' },
 	tune: { name: 'Name That Tune', family: 'sound', ui: 'series', seconds: 70, rule: 'Old favourites, played on a music box.' },
 	highlow: { name: 'High or Low', family: 'sound', ui: 'series', seconds: 45, rule: 'Is the second note higher or lower?' },
 	tapback: { name: 'Tap It Back', family: 'sound', ui: 'tapback', seconds: 50, rule: 'Listen to the beat, then tap it yourself.' },
-	tuneup: { name: 'Match the Note', family: 'sound', ui: 'tuneup', seconds: 50, rule: 'Slide until your note is the same as the one you heard.' },
+	tuneup: { name: 'Play the Pitch', family: 'sound', ui: 'tuneup', seconds: 50, rule: 'Slide until your note is the same as the one you heard.' },
 	// Capstones: the surprise on top
 	queens: { name: 'Queen’s Reach', family: 'words', ui: 'queens', seconds: 35, rule: 'How many squares can this queen move to?', capstone: true, chess: true },
 	algebra: { name: 'Symbol Sums', family: 'words', ui: 'algebra', seconds: 50, rule: 'Work out what each symbol is worth.', capstone: true },
@@ -135,18 +140,20 @@ export const CAPSTONE_WORTH = 1.5;
 export const PERFECT = 650;
 
 // ── Power-up cards ──
-export type CardId = 'time' | 'double' | 'second' | 'shield' | 'hint' | 'peek' | 'pass';
-export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic';
-export const CARDS: Record<CardId, { name: string; text: string; rarity: Rarity; odds: number; when: 'before' | 'any' | 'auto' }> = {
-	time: { name: 'Extra Time', text: '15 more seconds on one round.', rarity: 'common', odds: 42, when: 'any' },
+export type CardId = 'time' | 'double' | 'second' | 'shield' | 'hint' | 'peek' | 'pass' | 'fresh';
+export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legend';
+/** `when`: `auto` works by itself, and `menu` is used on the home screen. Neither comes into a round. */
+export const CARDS: Record<CardId, { name: string; text: string; rarity: Rarity; odds: number; when: 'before' | 'any' | 'auto' | 'menu' }> = {
+	time: { name: 'Extra Time', text: '15 more seconds on one round.', rarity: 'common', odds: 41.5, when: 'any' },
 	double: { name: 'Double Points', text: 'Doubles one round’s score.', rarity: 'uncommon', odds: 14, when: 'any' },
 	second: { name: 'Second Chance', text: 'See your score, then try again if you like. The better one counts.', rarity: 'uncommon', odds: 13, when: 'any' },
 	shield: { name: 'Streak Shield', text: 'Works by itself: a missed day doesn’t break your streak.', rarity: 'uncommon', odds: 13, when: 'auto' },
 	hint: { name: 'Hint', text: 'A nudge in the right direction.', rarity: 'rare', odds: 9, when: 'any' },
 	peek: { name: 'Crowd Peek', text: 'Check how rare an answer is before you lock it in. Three checks.', rarity: 'rare', odds: 7, when: 'any' },
-	pass: { name: 'Free Pass', text: 'Skip a round and take full points.', rarity: 'epic', odds: 2, when: 'any' }
+	pass: { name: 'Free Pass', text: 'Skip a round and take full points.', rarity: 'epic', odds: 2, when: 'any' },
+	fresh: { name: 'Fresh Start', text: 'Wipes your strengths graph clean.', rarity: 'legend', odds: 0.5, when: 'menu' }
 };
-/** Room for a welcome pack and a week's, opened together. */
+/** Room for a welcome pack and a week's, opened together. (A Fresh Start doesn't take any.) */
 export const HAND_MAX = 6;
 /** Cards in a weekly pack: three with an account, one without; and one more after a full week. */
 export const packSize = (account: boolean, bonus: number) => (account ? 3 : 1) + Math.min(1, bonus);
@@ -301,6 +308,8 @@ export interface Me {
 	welcome: boolean;
 	nextPackAt: number;
 	bonusCards: number;
+	/** On the members' list: may start their progress over. */
+	vip?: boolean;
 	league: { tier: number; name: string } | null;
 }
 export interface StartedRound {

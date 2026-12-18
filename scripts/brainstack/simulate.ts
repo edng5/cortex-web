@@ -62,6 +62,9 @@ async function main() {
 			case 'echo': return [3, 4, 5, 6].map((n) => s.seq.slice(0, n));
 			case 'tapback': return s.beats;
 			case 'tuneup': return s.notes;
+			case 'playback': return s.tunes;
+			case 'cooking': return s.right;
+			case 'captcha': return s.steps.map((x: any) => x.word ?? x.on);
 			case 'rarepick': case 'rareletter': return s.a[Math.floor(Math.random() * s.a.length)].name;
 			case 'crowdmind': return s.a[Math.floor(Math.random() ** 2 * s.a.length)].name;
 			case 'rareword': case 'rhyme': case 'longest': return s.best[0];
@@ -109,6 +112,7 @@ async function main() {
 			const res = G.answer(me(i), r, day, a);
 			ok('its result is for that round', (res as any).result.id === mine.id && (res as any).next === rounds[r + 1]?.id, [(res as any).result.id, (res as any).next]);
 			if (st.puzzle.items?.some?.((x: any) => x.pic)) ok('its pictures may be seen', st.puzzle.items.filter((x: any) => x.pic).every((x: any) => G.mayPic(me(i), x.pic)));
+			if (st.puzzle.steps?.some?.((x: any) => x.pics)) ok('its squares may be seen', st.puzzle.steps.flatMap((x: any) => x.pics ?? []).every((x: string) => G.mayPic(me(i), x)));
 			if (st.puzzle.items?.some?.((x: any) => x.clip)) ok('its sounds may be heard', st.puzzle.items.filter((x: any) => x.clip).every((x: any) => G.mayPic(me(i), x.clip)));
 			if (r === 5) return (res as any).finish;
 		}
@@ -191,6 +195,27 @@ async function main() {
 		ok('Hint gives a hint', !!card(5, 'hint').round!.hint);
 		refuses('someone else’s card', () => { G.start(me(6), 0, day); G.useCard(me(6), 0, day, give(7, 'time')); });
 		refuses('using a shield by hand', () => G.useCard(me(6), 0, day, give(6, 'shield')));
+		// Fresh Start: wipes the graph and nothing else, from the menu and never in a round.
+		refuses('a Fresh Start in a round', () => G.useCard(me(6), 0, day, give(6, 'fresh')));
+		refuses('a Fresh Start with a blank graph', () => G.freshStart(me(6)));
+		const before = G.profile(me(5)).families, run5 = db().prepare('SELECT COUNT(*) n, SUM(score) s FROM bs_plays WHERE player = ?');
+		ok('(a graph to wipe)', (G.answer(me(5), 0, day, undefined), Object.keys(before).length === 0 && Object.keys(G.profile(me(5)).families).length === 1));
+		refuses('a Fresh Start without the card', () => G.freshStart(me(5)));
+		const kept = JSON.stringify(run5.get(me(5).id)), xp = me(5).xp;
+		clock += 1000;
+		give(5, 'fresh');
+		G.freshStart(me(5));
+		ok('Fresh Start blanks the graph', Object.keys(G.profile(me(5)).families).length === 0 && G.profile(me(5)).kinds.length === 0 && !!G.profile(me(5)).fresh);
+		ok('and leaves the points alone', JSON.stringify(run5.get(me(5).id)) === kept && me(5).xp === xp);
+		ok('the card is gone', !G.today(me(5)).me.hand.some((c) => c.kind === 'fresh'));
+		refuses('and can’t be used twice', () => G.freshStart(me(5)));
+		clock += 1000;
+		G.start(me(5), 1, day);
+		clock += 3000;
+		G.answer(me(5), 1, day, undefined);
+		ok('it fills in again from the next round', G.profile(me(5)).kinds.length === 1 && Object.values(G.profile(me(5)).families)[0]!.n === 1);
+		ok('and isn’t the day’s card', (() => { give(7, 'fresh'); G.start(me(7), 0, day); G.answer(me(7), 0, day, undefined); clock += 10; G.freshStart(me(7)); return !G.today(me(7)).cardUsed; })());
+		db().prepare("DELETE FROM bs_cards WHERE player = ?").run(me(6).id);
 		for (const i of [6]) db().prepare('DELETE FROM bs_cards WHERE player = ?').run(me(i).id);
 		db().exec('DELETE FROM bs_runs; DELETE FROM bs_plays; DELETE FROM bs_crowd; DELETE FROM bs_cards;');
 	}
@@ -295,6 +320,24 @@ async function main() {
 	const fresh = G.playerFor({ id: 'new' }, 'visitor-guest-b');
 	ok('a new account takes over the guest’s cards', G.today(fresh).me.hand.length === 1, G.today(fresh).me.hand.length);
 	ok('and the guest is gone', !db().prepare('SELECT 1 FROM bs_players WHERE id = ?').get(g2.id));
+	// Starting over: everything before today goes, and today stays as it was played.
+	{
+		const who = [1, 2, 3].find((i) => (db().prepare('SELECT COUNT(*) n FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL').get(me(i).id) as { n: number }).n > 2)!, id = me(who).id, n = (sql: string) => (db().prepare(sql).get(id) as { n: number }).n;
+		const day = dayNow(), others = JSON.stringify(db().prepare('SELECT player, total FROM bs_runs WHERE player <> ? ORDER BY day, player').all(id));
+		const today = n(`SELECT COUNT(*) n FROM bs_plays WHERE player = ? AND day = '${day}'`), cards = G.today(me(who)).me.hand.length, packs = n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?'), done = G.today(me(who)).finished;
+		G.restart(me(who));
+		const now = G.today(me(who)).me, pr = G.profile(me(who));
+		ok('starting over: back to level 1', now.level === 1 && now.xp === 0 && now.skin === 'classic' && now.streak === Number(done) && now.best === Number(done), now);
+		ok('no badges, no graph, no history before today', !pr.badges.length && !Object.keys(pr.families).length && pr.days.length === Number(done) && pr.days.every((x) => x.day === day), pr);
+		ok('today’s stack stays, so it can’t be played twice', n(`SELECT COUNT(*) n FROM bs_plays WHERE player = ? AND day = '${day}'`) === today && n('SELECT COUNT(*) n FROM bs_plays WHERE player = ?') === today);
+		ok('cards and opened packs stay', now.hand.length === cards && n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?') === packs);
+		ok('scoreboard places go', done || !(getDb().prepare("SELECT COUNT(*) n FROM game_scores WHERE user_id = ? AND game = 'brainstack'").get(me(who).user_id) as { n: number }).n);
+		ok('nobody else is touched', JSON.stringify(db().prepare('SELECT player, total FROM bs_runs WHERE player <> ? ORDER BY day, player').all(id)) === others);
+		// And on they go: a new day counts from there.
+		clock += 86_400_000;
+		play(who, 1);
+		ok('and the next day carries on from there', G.today(me(who)).me.streak === Number(done) + 1 && G.today(me(who)).me.xp > 0, G.today(me(who)).me);
+	}
 	// Deleting an account takes its stacks with it.
 	getDb().prepare("DELETE FROM users WHERE id = 't5'").run();
 	ok('deleting an account deletes its play', !(db().prepare("SELECT COUNT(*) n FROM bs_runs WHERE player = 'u:t5'").get() as { n: number }).n);

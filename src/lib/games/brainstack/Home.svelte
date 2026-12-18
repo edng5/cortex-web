@@ -79,7 +79,7 @@
 		{/if}
 
 		<!-- (With none in hand and a pack waiting, the pack above says it all.) -->
-		{#if t.me.hand.length || !t.me.packReady}<Cards hand={t.me.hand} used={t.cardUsed} nextPack={t.me.packReady ? null : t.me.nextPackAt} {skew} {sfx} />{/if}
+		{#if t.me.hand.length || !t.me.packReady}<Cards hand={t.me.hand} used={t.cardUsed} nextPack={t.me.packReady ? null : t.me.nextPackAt} {skew} {sfx} onfresh={onreset} />{/if}
 
 		{#if !t.me.signedIn}<Perks {t} {sfx} />{/if}
 

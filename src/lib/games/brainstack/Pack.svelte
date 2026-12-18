@@ -19,7 +19,7 @@
 	const inside = $derived(which === 'welcome' ? 3 : packSize(t.me.signedIn, t.me.bonusCards));
 	let pack = $state<HTMLElement>();
 	let from = 0, last = 0;
-	const LOUD = { common: 'flip1', uncommon: 'flip2', rare: 'flip3', epic: 'flip4' };
+	const LOUD = { common: 'flip1', uncommon: 'flip2', rare: 'flip3', epic: 'flip4', legend: 'flip4' };
 
 	function down(e: PointerEvent) {
 		if (phase !== 'sealed') return;
@@ -64,7 +64,7 @@
 		turned[i] = true;
 		const r = CARDS[cards[i].kind].rarity;
 		sfx(LOUD[r]);
-		buzz({ common: 10, uncommon: 18, rare: [20, 40, 30], epic: [30, 40, 30, 40, 80] }[r] as number | number[]);
+		buzz({ common: 10, uncommon: 18, rare: [20, 40, 30], epic: [30, 40, 30, 40, 80], legend: [40, 40, 40, 40, 40, 40, 160] }[r] as number | number[]);
 	}
 	const all = $derived(turned.length > 0 && turned.every(Boolean));
 </script>
@@ -82,7 +82,7 @@
 			</div>
 			{#if all}
 				{#if xp}<p class="soft">Your hand is full at {HAND_MAX}, so the extra {xp / 40 > 1 ? 'cards' : 'card'} became {xp} XP.</p>{/if}
-				<p class="soft small">Use one card a day, before or during a round.</p>
+				<p class="soft small">{cards.every((c) => c.kind === 'fresh') ? 'Use it from your cards on the home screen, whenever you like.' : 'Use one card a day, before or during a round.'}</p>
 				{#if which === 'welcome' && t.me.packReady}
 					<button class="btn" onclick={onweekly}>Open your weekly pack too</button>
 					<button class="btn plain" onclick={onhome}>Later</button>
@@ -108,7 +108,7 @@
 		{/if}
 
 		<section class="panel odds">
-			<h3>{t.me.hand.length ? `Your hand (${t.me.hand.length} of ${HAND_MAX})` : 'What’s in a pack'}</h3>
+			<h3>{t.me.hand.length ? `Your hand (${t.me.hand.filter((c) => CARDS[c.kind].when !== 'menu').length} of ${HAND_MAX})` : 'What’s in a pack'}</h3>
 			{#if t.me.hand.length && phase !== 'cards'}<div class="hand">{#each t.me.hand as c (c.id)}<CardFace kind={c.kind} size={92} />{/each}</div>{/if}
 			<ul>
 				{#each Object.entries(CARDS) as [k, c] (k)}<li><b>{c.name}</b><span class="soft">{c.text}</span><span class="num">{c.odds}%</span></li>{/each}
@@ -138,6 +138,7 @@
 	.f { transform: rotateY(180deg); }
 	.flip:not(.up):hover .inner { transform: rotateY(22deg); }
 	.up.rare { filter: drop-shadow(0 0 16px #ff7dc0); }
+	.up.legend { filter: drop-shadow(0 0 30px #b98aff) drop-shadow(0 0 60px #45a3ff); animation: win 0.9s ease-out; }
 	.up.epic { filter: drop-shadow(0 0 24px #ffd465); animation: win 0.7s ease-out; }
 	@keyframes deal { from { transform: translateY(120px) rotate(-12deg) scale(0.7); opacity: 0; } }
 	@keyframes win { 40% { transform: scale(1.16) rotate(2deg); } }

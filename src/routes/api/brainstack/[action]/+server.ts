@@ -1,4 +1,4 @@
-// Brainstack's API: GET today, boards, profile, pic?id=…, clip?id=…; POST start, answer, again, step, card, peek,
+// Brainstack's API: GET today, boards, profile, pic?id=…, clip?id=…; POST start, answer, again, step, card, fresh, restart, peek,
 // pack, skin, friend (and, while developing, bench). BRAINSTACK_OPEN=0 closes it, if it ever has to be.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -7,10 +7,11 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { ROUNDS, type RoundId } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
-import { Refused, addFriend, again, answer, bench, boards, flag, mayPic, openPack, peek, playerFor, profile, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { Refused, addFriend, again, answer, bench, boards, flag, freshStart, mayPic, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
 import { geminiModel } from '$lib/server/gemini';
 import { keepNews } from '$lib/server/brainstack/news';
 import { keepBanks } from '$lib/server/brainstack/write';
+import { captchaIds } from '$lib/server/brainstack/rounds/captcha';
 import { picIds } from '$lib/server/brainstack/rounds/places';
 import { logoIds } from '$lib/server/brainstack/rounds/quiz';
 import { clipIds } from '$lib/server/brainstack/rounds/sound';
@@ -27,7 +28,7 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 	const p = playerFor(locals.user, locals.visitorId, false);
 	if (params.action === 'pic' || params.action === 'clip') {
 		const id = url.searchParams.get('id') ?? '', sound = params.action === 'clip';
-		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id)) || !(dev || mayPic(p, id))) error(404, 'Nothing by that name.');
+		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id) || captchaIds.has(id)) || !(dev || mayPic(p, id))) error(404, 'Nothing by that name.');
 		const file = path.resolve(process.cwd(), 'data/brainstack', sound ? `sounds/${id}.mp3` : `pics/${id}.jpg`);
 		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: { 'content-type': sound ? 'audio/mpeg' : 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
 	}
@@ -38,7 +39,10 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 		const brain = env.GEMINI_API_KEY ? { key: env.GEMINI_API_KEY, model: geminiModel() } : null;
 		if (env.BRAINSTACK_NEWS !== '0') keepNews(brain);
 		if (env.BRAINSTACK_WRITE !== '0') keepBanks(brain);
-		return json(today(p));
+		const t = today(p);
+		// (Members are the addresses listed in MEMBER_EMAILS.)
+		t.me.vip = !!locals.user?.isMember;
+		return json(t);
 	}
 	if (params.action === 'boards') return json(boards(p));
 	if (params.action === 'profile') return json(profile(p));
@@ -70,6 +74,14 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				return json(peek(p, i, day, String(b.text ?? '')));
 			case 'pack':
 				return json(openPack(p, b.which === 'welcome' ? 'welcome' : 'weekly'));
+			case 'fresh':
+				freshStart(p);
+				return json({ ok: true });
+			case 'restart':
+				// Members only, whatever the page shows.
+				if (!locals.user?.isMember) error(403, 'Starting over is for members.');
+				restart(p);
+				return json({ ok: true });
 			case 'skin':
 				setSkin(p, String(b.id ?? ''));
 				return json({ ok: true });

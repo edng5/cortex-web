@@ -7,8 +7,9 @@ export interface Playing { stop: () => void; ms: number }
 const none: Playing = { stop: () => {}, ms: 0 };
 const hz = (m: number) => 440 * 2 ** ((m - 69) / 12);
 
-/** One note, starting in `at` seconds: a music box's ping, or a plain steady tone. */
-function voice(ctx: AudioContext, to: AudioNode, m: number, at: number, secs: number, plain: boolean) {
+/** One note, starting in `at` seconds: a music box's ping, a plain steady tone, or a piano. */
+function voice(ctx: AudioContext, to: AudioNode, m: number, at: number, secs: number, how: boolean | 'piano') {
+	const plain = how === true;
 	const t = ctx.currentTime + at, g = ctx.createGain();
 	g.connect(to);
 	g.gain.setValueAtTime(0.0001, t);
@@ -21,7 +22,7 @@ function voice(ctx: AudioContext, to: AudioNode, m: number, at: number, secs: nu
 		g.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.5, secs * 1.8));
 	}
 	const end = t + (plain ? secs : Math.max(0.5, secs * 1.8)) + 0.05;
-	for (const [k, level] of plain ? [[1, 1]] : [[1, 1], [2, 0.28], [4.02, 0.1]]) {
+	for (const [k, level] of plain ? [[1, 1]] : how === 'piano' ? [[1, 1], [2, 0.5], [3, 0.24], [4.01, 0.15], [5.02, 0.07]] : [[1, 1], [2, 0.28], [4.02, 0.1]]) {
 		const o = ctx.createOscillator(), v = ctx.createGain();
 		o.type = plain || k > 1 ? 'sine' : 'triangle';
 		o.frequency.value = hz(m) * k;
@@ -44,10 +45,10 @@ function bus() {
 	return { ctx: l.ctx, g, stop };
 }
 
-export function playNotes(notes: Note[], plain = false): Playing {
+export function playNotes(notes: Note[], how: boolean | 'piano' = false): Playing {
 	const b = bus();
 	if (!b) return none;
-	for (const [m, at, ms] of notes) voice(b.ctx, b.g, m, 0.06 + at / 1000, ms / 1000, plain);
+	for (const [m, at, ms] of notes) voice(b.ctx, b.g, m, 0.06 + at / 1000, ms / 1000, how);
 	const last = notes[notes.length - 1];
 	return { stop: b.stop, ms: last ? last[1] + last[2] + 60 : 0 };
 }

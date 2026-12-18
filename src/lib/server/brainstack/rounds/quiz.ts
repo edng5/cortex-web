@@ -6,9 +6,11 @@ import HISTORY from '../data/history.json';
 import LOGOS from '../data/logos.json';
 import { MEMES } from '../data/memes';
 import { CAST, FLICKS, POKEMON, POP, type Shelf } from '../data/pop';
+import { CREATURES, type Era, MYTHS, type Tradition } from '../data/lore';
 import { GAPS, ODD, PHRASES } from '../data/quiz';
+import { DISHES, type Dish, LARDER } from '../data/recipes';
 import { ELEMENTS, type Field, GROUPS, LAB } from '../data/science';
-import { type Ask, type Makers, type Rng, type SeriesSecret, askAll, fresh, hash, lastTwo, outOfFour, outOfTwo, scoreSeries, shipped, unused } from '../kit';
+import { type Ask, type Makers, type Rng, type SeriesSecret, askAll, cap, fresh, hash, lastTwo, list, outOfFour, outOfTwo, scoreSeries, shipped, unused } from '../kit';
 
 const four = { score: (s: SeriesSecret, answer: unknown) => scoreSeries(s, answer, outOfFour), hint: lastTwo };
 const SHELVES: Shelf[] = ['Books', 'Games', 'Films'];
@@ -102,6 +104,38 @@ export const quiz: Makers = {
 			return askAll(r, asks);
 		},
 		...four
+	},
+	myths: {
+		make(r, used) {
+			// One of each, then two from the rest of the world.
+			const asks = (Object.keys(MYTHS) as Tradition[]).flatMap((t) => unused(r, bank(`myth:${t}`, MYTHS[t]), (x) => hash(x[0]), used, t === 'World' ? 2 : 1).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: t === 'World' ? 'Around the world' : t } })));
+			return askAll(r, r.shuffle(asks));
+		},
+		...four
+	},
+	creatures: {
+		make(r, used) {
+			const asks = (Object.keys(CREATURES) as Era[]).flatMap((e) => unused(r, bank(`animal:${e}`, CREATURES[e]), (x) => hash(x[0]), used, 3).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: e === 'Living' ? 'Today' : 'Long ago' } })));
+			return askAll(r, r.shuffle(asks));
+		},
+		...four
+	},
+	cooking: {
+		make(r, used) {
+			const some = unused(r, bank('dishes', DISHES), (d) => hash(d[0]), used, 3).map(([name, emoji, from, has, not]: Dish) => {
+				const right = r.sample(has.split(', '), 6), shelf = r.shuffle([...right, ...r.sample(not.split(', '), 12 - right.length)]);
+				return { item: { q: name, emoji, from, pick: right.length, shelf: shelf.map((x) => [cap(x), LARDER[x] ?? '🥣']) }, right: shelf.flatMap((x, i) => (right.includes(x) ? [i] : [])) };
+			});
+			return { key: some.map((x) => hash(x.item.q)).join('+'), pub: { items: some.map((x) => x.item) }, secret: { right: some.map((x) => x.right) } };
+		},
+		score(s: { right: number[][] }, answer) {
+			const got = list(answer, 3);
+			// They pick as many as go in, so half right is what guessing gets.
+			const marks = s.right.map((right, i) => ({ hits: new Set(list(got[i], right.length).filter((k) => right.includes(k as number))).size, of: right.length }));
+			const all = marks.reduce((a, m) => a + m.of, 0), hits = marks.reduce((a, m) => a + m.hits, 0);
+			return { base: Math.round(100 * Math.max(0, (hits / all - 0.4) / 0.6)), you: `${hits} of ${all} ingredients`, best: `All ${all}`, reveal: { right: s.right } };
+		},
+		hint: (s: { right: number[][] }, p: { items: { q: string; shelf: [string, string][] }[] }) => `In the last one, ${p.items[2].q}: ${s.right[2].slice(0, 3).map((k) => p.items[2].shelf[k][0].toLowerCase()).join(', ')}.`
 	},
 	symbols: {
 		make(r, used) {

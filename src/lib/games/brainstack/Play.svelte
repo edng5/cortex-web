@@ -57,12 +57,15 @@
 	import Echo from './rounds/Echo.svelte';
 	import TapBack from './rounds/TapBack.svelte';
 	import TuneUp from './rounds/TuneUp.svelte';
+	import Piano from './rounds/Piano.svelte';
+	import Captcha from './rounds/Captcha.svelte';
+	import Pantry from './rounds/Pantry.svelte';
 
 	const UIS: Record<Ui, Component<RoundProps>> = {
-		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, hanoi: Hanoi, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp
+		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, hanoi: Hanoi, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp, piano: Piano, captcha: Captcha, pantry: Pantry
 	};
 	/** Rounds of questions, where there could be a mistake to report. */
-	const ASKED = new Set<RoundId>(['lab', 'popquiz', 'facts', 'closest', 'crowdmind', 'rarepick', 'chartyear', 'whosang', 'emojihits', 'flicks', 'whoseworld', 'fillin', 'oddword', 'translate', 'riddle', 'linker', 'news', 'sortit', 'sorting', 'onthisday']);
+	const ASKED = new Set<RoundId>(['lab', 'myths', 'creatures', 'cooking', 'popquiz', 'facts', 'closest', 'crowdmind', 'rarepick', 'chartyear', 'whosang', 'emojihits', 'flicks', 'whoseworld', 'fillin', 'oddword', 'translate', 'riddle', 'linker', 'news', 'sortit', 'sorting', 'onthisday']);
 	/** These finish by themselves, so there's nothing to lock in. */
 	const SELF = new Set<Ui>(['tiles', 'reflex', 'snip', 'maze', 'steady', 'countup', 'echo', 'tapback']);
 
@@ -308,7 +311,7 @@
 		round!.steps = [...past, r.step];
 		return r.step;
 	}
-	const cards = $derived<Card[]>(bench ? (['time', 'double', 'hint', 'pass'] as const).map((kind, k) => ({ id: -1 - k, kind })) : t.me.hand.filter((c) => c.kind !== 'shield'));
+	const cards = $derived<Card[]>(bench ? (['time', 'double', 'hint', 'pass'] as const).map((kind, k) => ({ id: -1 - k, kind })) : t.me.hand.filter((c) => CARDS[c.kind].when === 'any' || CARDS[c.kind].when === 'before'));
 	const canCard = $derived((phase === 'live' || phase === 'ready') && !(bench ? played : t.cardUsed) && cards.length > 0);
 	function pickCard(c: Card) {
 		if (phase !== 'ready') return void play(c);
