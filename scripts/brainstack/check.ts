@@ -19,6 +19,9 @@ import { problem } from '../../src/lib/server/brainstack/brain';
 
 // (A database of its own, so the real one isn't touched.)
 process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bs-check-')), 'check.db');
+import { CROWD_MORE } from '../../src/lib/server/brainstack/data/crowd-more';
+import { rulingOf } from '../../src/lib/server/brainstack/judge';
+import { CROWD } from '../../src/lib/server/brainstack/data/knowledge';
 import CAPTCHA from '../../src/lib/server/brainstack/data/captcha.json';
 import { CREATURES, MYTHS } from '../../src/lib/server/brainstack/data/lore';
 import { DISHES, LARDER } from '../../src/lib/server/brainstack/data/recipes';
@@ -190,6 +193,19 @@ for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES)]) {
 	if (lost.length || [...per.values()].some((n) => n < 5)) {
 		bad++;
 		console.log('BAD PHOTOS', lost.length, [...per].map((x) => x.join(' ')).join(', '));
+	}
+}
+// Crowd Mind: every question of ours has plenty more answers that count, and they do.
+{
+	const lost = CROWD.filter(([q]) => (CROWD_MORE[q]?.split(', ').length ?? 0) < 30).map((x) => x[0]), stray = Object.keys(CROWD_MORE).filter((q) => !CROWD.some((x) => x[0] === q));
+	const low: string[] = [];
+	for (const [q, list] of CROWD) for (const x of (CROWD_MORE[q] ?? '').split(/, |\//)) {
+		const r = { id: 'crowdmind', secret: { q, a: answers(list) } }, s = maker('crowdmind').score(r.secret, x, { left: 1, crowd: none, pub: {}, ruling: rulingOf(r, x) });
+		if (s.base < 25) low.push(`${x} (${s.base}) for ${q}`);
+	}
+	if (lost.length || stray.length || low.length) {
+		bad++;
+		console.log('CROWD ANSWERS', lost, stray, low.slice(0, 12), low.length);
 	}
 }
 // Rare Pick's worked-out prompts: plenty of them, and each list is what it says.

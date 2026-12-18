@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { RoundId } from '$lib/games/brainstack/types';
+import type { Ruling } from './judge';
 
 // ── Random numbers from a seed (the same seed always gives the same puzzle) ──
 export interface Rng {
@@ -76,13 +77,13 @@ export interface Crowd {
 export interface Maker<P = any, S = any> {
 	make(r: Rng, used: Set<string>): Puzzle & { pub: P; secret: S };
 	/** `left`: how much of the clock was left (0 to 1). */
-	score(s: S, answer: unknown, ctx: { left: number; crowd: Crowd; pub: P; steps?: unknown[] }): Scored;
+	score(s: S, answer: unknown, ctx: { left: number; crowd: Crowd; pub: P; steps?: unknown[]; /** For an answer that isn't on our list (judge.ts). */ ruling?: Ruling }): Scored;
 	/** For rounds played a guess at a time: what one guess gets back, after the ones before it. The
 	    server keeps them, so the answer never has to leave it. */
 	step?(s: S, past: unknown[], input: unknown): { error: string } | { step: unknown };
 	hint?(s: S, pub: P): string;
 	/** Crowd Peek: what an answer would be worth now. */
-	peek?(s: S, answer: string, crowd: Crowd): { ok: boolean; text: string };
+	peek?(s: S, answer: string, crowd: Crowd, ruling?: Ruling): { ok: boolean; text: string };
 	/** Typed rounds: what a misspelling was probably meant to be, as it's shown (one answer, or two it could be). */
 	near?(s: S, typed: string): string[];
 	/** Not available yet (no content for it). */
@@ -255,6 +256,8 @@ export function priorShare(i: number, n: number): number {
 export function share(i: number, n: number, key: string, crowd: Crowd): number {
 	return (priorShare(i, n) * PRIOR + crowd.count(key)) / (PRIOR + crowd.total);
 }
+/** The same for a right answer that isn't on our list: rarer than anything that is, until players say otherwise. */
+export const offList = (n: number, key: string, crowd: Crowd): number => (priorShare(n, n + 1) * PRIOR * 0.5 + crowd.count(key)) / (PRIOR + crowd.total);
 /** Rare answers score more: about 40 for the one everybody gives, 100 for one in a hundred. */
 export const rarityScore = (s: number) => {
 	const v = 40 + 60 * (1 - Math.min(1, Math.sqrt(Math.max(0, s - 0.004) / 0.26)));

@@ -212,6 +212,14 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
 - **Cards** are listed with their odds in `CARDS` (`src/lib/games/brainstack/types.ts`). All are played in a round
   except Streak Shield (works by itself) and Fresh Start (the rarest: used from the home screen, it blanks the
   strengths graph and nothing else, and takes up no room in the hand).
+- **Answers that aren't on the list** (Rare Pick, Crowd Mind: `src/lib/server/brainstack/judge.ts`) still score if
+  they're sensible: first by being another way of saying one that is, then from a much longer list
+  (`data/crowd-more.ts`), then by a quick look from Gemini, whose ruling is kept. If it can't be asked, anything
+  that looks like an answer gets a few points' benefit of the doubt.
+- **Gemini's allowance**: the free plan has 500 requests a day for the whole site, so Brainstack keeps to 160
+  (`BRAINSTACK_AI_DAILY`), and writing questions stops at 60% of that. It counts them in `bs_ai`, and stops
+  asking when Google says the day's are gone. While developing, nothing is written unless `BRAINSTACK_WRITE=1` or
+  `BRAINSTACK_NEWS=1`, since it's the same allowance.
 - **Typed answers** put small slips right by themselves. A bigger one is asked about once ("Did you mean…?"),
   but never for a real word, so it can't give an answer away.
 - **Scores** come from the server only. Accounts' best day, best streak and monthly points in each category

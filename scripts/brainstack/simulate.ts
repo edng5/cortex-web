@@ -320,6 +320,80 @@ async function main() {
 	const fresh = G.playerFor({ id: 'new' }, 'visitor-guest-b');
 	ok('a new account takes over the guest’s cards', G.today(fresh).me.hand.length === 1, G.today(fresh).me.hand.length);
 	ok('and the guest is gone', !db().prepare('SELECT 1 FROM bs_players WHERE id = ?').get(g2.id));
+	// An answer that isn't on the list: looked for in other words, then looked at once, and the ruling kept.
+	{
+		const { maker } = await import('../../src/lib/server/brainstack/day'), { judge, rulingOf, widen } = await import('../../src/lib/server/brainstack/judge'), { spent } = await import('../../src/lib/server/brainstack/brain'), { answers } = await import('../../src/lib/server/brainstack/kit');
+		const none = { left: 1, crowd: { total: 0, count: () => 0 }, pub: {} }, b = { key: 'pretend', model: 'pretend' }, real = globalThis.fetch;
+		const crowd = { id: 'crowdmind', secret: { q: 'Name something in this test', a: answers('keys, phone, jump in puddles/splash, dog, hat') } }, rare = { id: 'rarepick', secret: { q: 'Name a film in this test', a: answers('goldfinger, never say never again, skyfall, dr no, spectre') } };
+		const mark = (r: any, x: string) => maker(r.id).score(r.secret, x, { ...none, ruling: rulingOf(r, x) }).base;
+		let asked = 0, say: () => Response = () => new Response('{}', { status: 503 });
+		const verdict = (v: string, same = 0) => () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ because: '', same, verdict: v }]) }] } }] }));
+		globalThis.fetch = (async () => (asked++, say())) as typeof fetch;
+		const quiet = console.error;
+		console.error = () => {};
+		try {
+			ok('in other words it’s the same answer', mark(crowd, 'my car keys') === 100 && mark(crowd, 'puddles') > 25 && mark(rare, 'goldfinger movie') === mark(rare, 'goldfinger') && mark(rare, 'never say never') === mark(rare, 'never say never again'));
+			ok('but not with a fact changed', rulingOf(rare, 'new goldfinger')?.same === undefined);
+			await judge(b, crowd, 'umbrella');
+			ok('with nobody to ask, a sensible word gets the benefit of the doubt', mark(crowd, 'umbrella') === 20 && mark(rare, 'titanic') === 15 && mark(crowd, 'sdfghj') === 0 && mark(rare, '') === 0, [mark(crowd, 'umbrella'), mark(rare, 'titanic')]);
+			say = verdict('right');
+			const before = asked;
+			await judge(b, crowd, 'umbrella');
+			await judge(b, crowd, 'Umbrella!');
+			ok('a good one counts, and is only looked at once', mark(crowd, 'umbrella') >= 25 && asked === before + 1, [mark(crowd, 'umbrella'), asked - before]);
+			await judge(b, rare, 'moonraker');
+			ok('a right one we didn’t have is a rare one', mark(rare, 'moonraker') >= 60 && mark(rare, 'moonraker') <= 88, mark(rare, 'moonraker'));
+			say = verdict('close');
+			await judge(b, rare, 'mission impossible');
+			await judge(b, crowd, 'sideways');
+			ok('on the right track is worth something', mark(rare, 'mission impossible') === 25 && mark(crowd, 'sideways') >= 15);
+			say = verdict('no');
+			await judge(b, crowd, 'elephant');
+			ok('and nonsense isn’t', mark(crowd, 'elephant') === 0);
+			say = verdict('right', 4);
+			await judge(b, crowd, 'puppy');
+			ok('another name for one of ours scores as it does', mark(crowd, 'puppy') === mark(crowd, 'dog'), [mark(crowd, 'puppy'), mark(crowd, 'dog')]);
+			const n = asked;
+			await judge(b, crowd, 'keys');
+			await judge(b, crowd, 'my car keys');
+			await judge(b, { id: 'riddle', secret: { a: [] } }, 'anything');
+			await judge(null, crowd, 'ladder');
+			ok('nobody’s asked when there’s no need', asked === n);
+			const wide = { id: 'crowdmind', secret: { q: 'Name another thing in this test', a: answers('one, two, three') } };
+			say = () => new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: JSON.stringify([{ answers: ['four', 'five leaf clover', 'one'] }]) }] } }] }));
+			await widen(b, [wide, wide, crowd]);
+			ok('a question without more answers gets some, once', mark(wide, 'four') >= 25 && rulingOf(wide, 'five leaf clover')?.verdict === 'right');
+			// The share of Gemini everything's kept to.
+			process.env.BRAINSTACK_AI_DAILY = String(spent().n + 1);
+			say = verdict('right');
+			const m = asked;
+			await judge(b, crowd, 'lamp');
+			await judge(b, crowd, 'ladder');
+			ok('it stops at its share for the day', asked === m + 1 && rulingOf(crowd, 'ladder')?.verdict === 'unsure', asked - m);
+			delete process.env.BRAINSTACK_AI_DAILY;
+			say = () => new Response(JSON.stringify({ error: { details: [{ violations: [{ quotaId: 'GenerateRequestsPerDayPerProjectPerModel-FreeTier' }] }, { retryDelay: '900s' }] } }), { status: 429 });
+			const k = asked;
+			await judge(b, crowd, 'candle');
+			await judge(b, crowd, 'carpet');
+			ok('and doesn’t keep asking once the day’s allowance is gone', asked === k + 1, asked - k);
+			// In a real round: the time it takes isn't the player's.
+			const day = dayNow(), list = roundsFor(day), keep = list[0];
+			list[0] = { ...crowd, key: 'test', pub: {} } as any;
+			const p = () => G.playerFor(null, 'visitor-offlist');
+			G.start(p(), 0, day);
+			clock += 20_000;
+			const at = clock;
+			await G.consider(null, p(), 0, day, 'umbrella');
+			clock += 30_000;
+			const res = G.answer(p(), 0, day, 'umbrella', false, false, at) as any;
+			ok('a slow look isn’t held against them', res.result?.base >= 25 && res.result.you === 'Umbrella', res);
+			list[0] = keep;
+			db().exec("DELETE FROM bs_players WHERE id LIKE 'g:%'");
+		} finally {
+			globalThis.fetch = real;
+			console.error = quiet;
+		}
+	}
 	// Friends by asking, other players' cards, the feed and its reactions.
 	{
 		const S = await import('../../src/lib/server/brainstack/social'), day = dayNow();
@@ -512,12 +586,12 @@ async function main() {
 		open('a');
 		const near = G.answer(p('a'), 0, day, 'mozambeek') as any;
 		ok('a near miss is asked about', near.near?.[0] === 'Mozambique' && near.near.length === 1, near);
-		ok('and only once', (G.answer(p('a'), 0, day, 'zimbawbway') as any).result?.base === 0);
+		ok('and only once', (G.answer(p('a'), 0, day, 'zimbawbway') as any).result?.base <= 15);
 		open('b');
 		ok('two it could be', (G.answer(p('b'), 0, day, 'nigera') as any).near?.join() === 'Niger,Nigeria');
 		ok('taking one counts', (G.answer(p('b'), 0, day, 'Nigeria', false, true) as any).result.base > 0);
 		open('c');
-		ok('saying no keeps yours', (G.answer(p('c'), 0, day, 'mozambeek', false, true) as any).result.base === 0);
+		ok('saying no keeps yours', (G.answer(p('c'), 0, day, 'mozambeek', false, true) as any).result.base <= 15);
 		open('d');
 		clock += 60_000;
 		ok('with the clock run out it’s taken as meant', (G.answer(p('d'), 0, day, 'mozambeek') as any).result?.base >= 0);

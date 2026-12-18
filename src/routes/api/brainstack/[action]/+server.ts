@@ -7,7 +7,7 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { ROUNDS, type RoundId, info } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
-import { Refused, addFriend, again, answer, bench, boards, flag, freshStart, mayPic, notYet, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { Refused, addFriend, again, answer, bench, boards, consider, flag, freshStart, keepWide, mayPic, notYet, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
 import { geminiModel } from '$lib/server/gemini';
 import { keepNews } from '$lib/server/brainstack/news';
 import { keepBanks } from '$lib/server/brainstack/write';
@@ -18,6 +18,8 @@ import { logoIds } from '$lib/server/brainstack/rounds/quiz';
 import { clipIds } from '$lib/server/brainstack/rounds/sound';
 import type { RequestHandler } from './$types';
 
+/** Gemini, if there's a key for it. */
+const brain = () => (env.GEMINI_API_KEY ? { key: env.GEMINI_API_KEY, model: geminiModel() } : null);
 const open = () => dev || env.BRAINSTACK_OPEN !== '0';
 const tell = (err: unknown): never => {
 	if (err instanceof Refused) error(400, err.message);
@@ -37,9 +39,13 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 	if (params.action === 'today') {
 		// The questions look after themselves: This Week's every few days, the other banks as they run
 		// low (BRAINSTACK_NEWS=0 and BRAINSTACK_WRITE=0 stop new ones being written).
-		const brain = env.GEMINI_API_KEY ? { key: env.GEMINI_API_KEY, model: geminiModel() } : null;
-		if (env.BRAINSTACK_NEWS !== '0') keepNews(brain);
-		if (env.BRAINSTACK_WRITE !== '0') keepBanks(brain);
+		// (While developing they're off unless asked for: it's the same allowance as the live site's.)
+		const on = (v?: string) => (dev ? v === '1' : v !== '0');
+		if (on(env.BRAINSTACK_NEWS)) keepNews(brain());
+		if (on(env.BRAINSTACK_WRITE)) {
+			keepBanks(brain());
+			keepWide(brain());
+		}
 		const t = today(p);
 		// (Members are the addresses listed in MEMBER_EMAILS.)
 		t.me.vip = !!locals.user?.isMember;
@@ -71,8 +77,12 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 		switch (params.action) {
 			case 'start':
 				return json(start(p, i, day, b.quiet === true));
-			case 'answer':
-				return json(answer(p, i, day, b.value, b.keep === true, b.sure === true));
+			case 'answer': {
+				// Looking at an answer that isn't on our list can take a moment, which isn't the player's.
+				const now = Date.now();
+				await consider(brain(), p, i, day, b.value, b.sure === true);
+				return json(answer(p, i, day, b.value, b.keep === true, b.sure === true, now));
+			}
 			case 'again':
 				return json(again(p, i, day));
 			case 'step':
@@ -80,6 +90,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			case 'card':
 				return json(useCard(p, i, day, Number(b.card)));
 			case 'peek':
+				await consider(brain(), p, i, day, b.text, true);
 				return json(peek(p, i, day, String(b.text ?? '')));
 			case 'pack':
 				return json(openPack(p, b.which === 'welcome' ? 'welcome' : 'weekly'));
@@ -125,6 +136,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				if (Array.isArray(b.steps)) return json({ step: bench.steps(id, seed, b.steps).at(-1) });
 				const near = b.left !== undefined && b.sure !== true ? bench.near(id, seed, b.value) : [];
 				if (near.length) return json({ near });
+				if (b.left !== undefined) await bench.consider(brain(), id, seed, b.value);
 				return json(b.left === undefined ? bench.start(id, seed) : { result: bench.answer(id, seed, b.value, Number(b.left) || 0) });
 			}
 		}

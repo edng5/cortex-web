@@ -119,6 +119,18 @@ export function db(): Database.Database {
 			off       INTEGER NOT NULL DEFAULT 0, -- 1: set aside (players said it's wrong)
 			PRIMARY KEY (bank, key)
 		);
+		CREATE TABLE IF NOT EXISTS bs_ai (
+			day       TEXT PRIMARY KEY,         -- as Google counts them (see brain.ts)
+			n         INTEGER NOT NULL          -- requests made to Gemini
+		);
+		CREATE TABLE IF NOT EXISTS bs_rulings (
+			q         TEXT NOT NULL,            -- the question (see judge.ts)
+			said      TEXT NOT NULL,            -- an answer that isn't on our list, in plain letters
+			verdict   TEXT NOT NULL,            -- right, close or no
+			same      TEXT,                     -- the one of ours it's another way of saying
+			at        INTEGER NOT NULL,
+			PRIMARY KEY (q, said)
+		);
 		CREATE TABLE IF NOT EXISTS bs_flags (
 			type      TEXT NOT NULL,            -- the round
 			key       TEXT NOT NULL,            -- the question

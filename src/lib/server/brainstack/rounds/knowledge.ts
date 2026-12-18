@@ -2,28 +2,43 @@
 import { CLOSEST, COMPARE, CROWD, EMOJI, FACTS, HITS, SORT } from '../data/knowledge';
 import { RARE } from '../data/rarepick';
 import { all as bank } from '../bank';
+import type { Ruling } from '../judge';
 import { NEWS_SIZE, newestNews, newsFor } from '../news';
-import { type Answer, type Crowd, type Makers, type SeriesSecret, answers, cap, clamp, fmt, fresh, hash, list, match, nearly, num, pct, plain, rarityScore, scoreSeries, share, text, unused } from '../kit';
+import { type Answer, type Crowd, type Makers, type SeriesSecret, answers, cap, clamp, fmt, fresh, hash, list, match, nearly, num, offList, pct, plain, rarityScore, scoreSeries, share, text, unused } from '../kit';
 
 const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(And|Of|The|In|Of)\b/g, (w, _x, i) => (i ? w.toLowerCase() : w));
 
 // ── Rare Pick (and its Capstone twist) ──
 interface RareSecret { q: string; a: Answer[]; letter?: string }
-function scoreRare(s: RareSecret, raw: unknown, crowd: Crowd) {
-	const typed = text(raw);
+/** Where it is on the list, by any name; −1 if it isn't. */
+const placeOf = (s: RareSecret, typed: string, ruling?: Ruling) => {
 	const i = match(typed, s.a);
+	return i < 0 && ruling?.same ? s.a.findIndex((a) => a.forms[0] === ruling.same) : i;
+};
+/** The most a right answer we didn't have can be worth: a little under the best of those we're sure of. */
+const OFF_LIST = 88, CLOSE = 25;
+const offKey = (typed: string) => plain(typed).slice(0, 30);
+function scoreRare(s: RareSecret, raw: unknown, crowd: Crowd, ruling?: Ruling) {
+	const typed = text(raw);
+	const i = placeOf(s, typed, ruling);
 	const ranked = s.a.map((a, k) => ({ a, v: share(k, s.a.length, a.forms[0], crowd) })).sort((x, y) => x.v - y.v);
 	const best = title(ranked[0].a.name);
 	const top = [...ranked].reverse().slice(0, 5).map((x) => ({ a: title(x.a.name), n: Math.round(x.v * 100) }));
-	if (i < 0) return { base: 0, you: typed || 'No answer', best, note: typed ? 'That isn’t on the list, so it scores nothing.' : undefined, reveal: { top } };
+	if (i < 0) {
+		const off = { you: typed || 'No answer', best, reveal: { top } };
+		if (typed && ruling?.verdict === 'right') return { ...off, you: title(typed), base: Math.min(OFF_LIST, rarityScore(offList(s.a.length, offKey(typed), crowd))), crowdKey: offKey(typed), note: 'Right, and it wasn’t even on our list.' };
+		if (typed && ruling?.verdict === 'close') return { ...off, base: CLOSE, note: 'Not quite one, but on the right track.' };
+		if (typed && ruling?.verdict === 'unsure') return { ...off, base: 15, note: 'We couldn’t check that one, so it gets the benefit of the doubt.' };
+		return { ...off, base: 0, note: typed ? 'That isn’t one, so it scores nothing.' : undefined };
+	}
 	const a = s.a[i];
 	const v = share(i, s.a.length, a.forms[0], crowd);
 	const base = a === ranked[0].a ? 100 : rarityScore(v);
 	return { base, you: title(a.name), best, crowdKey: a.forms[0], note: `${cap(pct(v))} of players say that.`, reveal: { top }, badge: v < 0.02 ? 'rare' : undefined };
 }
-const rarePeek = (s: RareSecret, typed: string, crowd: Crowd) => {
-	const i = match(typed, s.a);
-	if (i < 0) return { ok: false, text: 'Not on the list' };
+const rarePeek = (s: RareSecret, typed: string, crowd: Crowd, ruling?: Ruling) => {
+	const i = placeOf(s, typed, ruling);
+	if (i < 0) return ruling?.verdict === 'right' ? { ok: true, text: `Right, and not on our list: worth ${Math.min(OFF_LIST, rarityScore(offList(s.a.length, offKey(typed), crowd)))}` } : { ok: false, text: ruling?.verdict === 'close' ? `On the right track: worth ${CLOSE}` : 'Not one of them' };
 	const v = share(i, s.a.length, s.a[i].forms[0], crowd);
 	return { ok: true, text: `${cap(pct(v))} say that: worth ${rarityScore(v)}` };
 };
@@ -54,7 +69,7 @@ export const knowledge: Makers = {
 			const [q, a] = fresh(r, bank('rare', RARE), (x) => hash(x[0]), used);
 			return { key: hash(q), pub: { q, place: 'One answer' }, secret: { q, a: answers(a) } };
 		},
-		score: (s, answer, { crowd }) => scoreRare(s, answer, crowd),
+		score: (s, answer, { crowd, ruling }) => scoreRare(s, answer, crowd, ruling),
 		hint: rareHint,
 		peek: rarePeek,
 		near: nearOne(title)
@@ -71,7 +86,7 @@ export const knowledge: Makers = {
 			}
 			return knowledge.rarepick!.make(r, used);
 		},
-		score: (s, answer, { crowd }) => scoreRare(s, answer, crowd),
+		score: (s, answer, { crowd, ruling }) => scoreRare(s, answer, crowd, ruling),
 		hint: rareHint,
 		peek: rarePeek,
 		near: nearOne(title)
@@ -81,21 +96,23 @@ export const knowledge: Makers = {
 			const [q, a] = fresh(r, bank('crowd', CROWD), (x) => hash(x[0]), used);
 			return { key: hash(q), pub: { q, place: 'What would most people say?' }, secret: { q, a: answers(a) } };
 		},
-		score(s: RareSecret, answer, { crowd }) {
+		score(s: RareSecret, answer, { crowd, ruling }) {
 			const typed = text(answer);
-			const i = match(typed, s.a);
+			const i = placeOf(s, typed, ruling), v = i < 0 ? ruling?.verdict : undefined;
 			const all = s.a.map((a, k) => ({ a: cap(a.name), v: share(k, s.a.length, a.forms[0], crowd) })).sort((x, y) => y.v - x.v);
 			const key = i >= 0 ? s.a[i].forms[0] : plain(typed).slice(0, 30);
-			const mine = i >= 0 ? share(i, s.a.length, key, crowd) : crowd.count(key) / (25 + crowd.total);
-			const base = typed ? clamp(Math.round(100 * (mine / all[0].v) ** 0.6)) : 0;
+			const mine = i >= 0 ? share(i, s.a.length, key, crowd) : v === 'right' ? offList(s.a.length, key, crowd) : crowd.count(key) / (25 + crowd.total);
+			// Anything sensible is worth something, however few people say it.
+			const least = i >= 0 || v === 'right' ? 25 : v === 'unsure' ? 20 : v === 'close' ? 15 : 0;
+			const base = typed ? clamp(Math.max(least, Math.round(100 * (mine / all[0].v) ** 0.6))) : 0;
 			const place = all.findIndex((x) => i >= 0 && x.a === cap(s.a[i].name)) + 1;
-			return { base, you: cap(i >= 0 ? s.a[i].name : typed) || 'No answer', best: all[0].a, crowdKey: key || undefined, note: place === 1 ? 'The crowd’s favourite.' : place ? `Number ${place} with the crowd.` : typed ? 'Hardly anyone says that.' : undefined, reveal: { top: all.slice(0, 5).map((x) => ({ a: x.a, n: Math.round(x.v * 100) })) }, badge: place === 1 ? 'crowd' : undefined };
+			return { base, you: cap(i >= 0 ? s.a[i].name : typed) || 'No answer', best: all[0].a, crowdKey: key || undefined, note: place === 1 ? 'The crowd’s favourite.' : place ? `Number ${place} with the crowd.` : v === 'right' ? 'Not one of the top answers, but it counts.' : v === 'close' ? 'Not quite what was asked, but on the right track.' : v === 'unsure' ? 'We couldn’t check that one, so it gets the benefit of the doubt.' : typed ? 'That doesn’t fit the question.' : undefined, reveal: { top: all.slice(0, 5).map((x) => ({ a: x.a, n: Math.round(x.v * 100) })) }, badge: place === 1 ? 'crowd' : undefined };
 		},
 		near: nearOne(cap),
 		hint: (s: RareSecret) => `One of the top three starts with “${s.a[0].name[0].toUpperCase()}”.`,
-		peek(s: RareSecret, typed, crowd) {
-			const i = match(typed, s.a);
-			if (i < 0) return { ok: false, text: 'Hardly anyone says that' };
+		peek(s: RareSecret, typed, crowd, ruling) {
+			const i = placeOf(s, typed, ruling);
+			if (i < 0) return { ok: ruling?.verdict === 'right', text: ruling?.verdict === 'right' ? 'It counts, but hardly anyone says that' : 'Hardly anyone says that' };
 			const v = share(i, s.a.length, s.a[i].forms[0], crowd);
 			return { ok: true, text: `${cap(pct(v))} of players say that` };
 		}

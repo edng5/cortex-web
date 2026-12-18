@@ -5,6 +5,8 @@ import { decrypt, keysConfigured } from '$lib/server/crypto';
 import { getPlayerName } from '$lib/server/player-name';
 import { report } from './bank';
 import { MILES, tell } from './events';
+import { judge, rulingOf, widen } from './judge';
+import type { Brain } from './brain';
 import { befriend, pidOf, unseen } from './social';
 import { isWord } from './rounds/words';
 import { clearScores, maskEmail, submitScore } from '$lib/server/scores';
@@ -345,9 +347,26 @@ function meant(r: DayRound, value: unknown): string[] {
 	const typed = typeof value === 'string' ? value.slice(0, 60).trim() : '';
 	return typed && !isWord(plain(typed)) ? (maker(r.id).near?.(r.secret, typed) ?? []) : [];
 }
-export function answer(p: Player, i: number, day: string, value: unknown, keep = false, sure = false): Answered {
+let widened = '';
+/** Once a day: more answers for today's and tomorrow's questions, if they came without. */
+export function keepWide(b: Brain | null) {
+	const day = dayNow();
+	if (!b?.key || widened === day) return;
+	widened = day;
+	const set = db().prepare('SELECT rounds FROM bs_days WHERE day IN (?, ?)').all(day, addDays(day, 1)) as { rounds: string }[];
+	void widen(b, set.flatMap((x) => JSON.parse(x.rounds) as DayRound[]));
+}
+/**
+ * Before an answer is marked: if it isn't on the round's list, have it looked at. The time that takes
+ * isn't the player's (`answer` is told when theirs came in).
+ */
+export async function consider(b: Brain | null, p: Player, i: number, day: string, value: unknown, sure = false) {
+	const pl = playsOf(day, p.id).find((x) => x.i === i && !x.done_at);
+	// (Not if they'll be asked "Did you mean…?" first.)
+	if (pl && (sure || !meant(roundOf(pl), value).length)) await judge(b, roundOf(pl), value);
+}
+export function answer(p: Player, i: number, day: string, value: unknown, keep = false, sure = false, now = Date.now()): Answered {
 	const pl = openPlay(p, i, day), r = roundOf(pl);
-	const now = Date.now();
 	const left = Math.max(0, Math.min(1, (pl.ends_at - now) / (info(r.id).seconds * 1000)));
 	const first = pl.first ? (JSON.parse(pl.first) as { s: Scored; left: number }) : null;
 	let s: Scored, frac = left;
@@ -364,7 +383,7 @@ export function answer(p: Player, i: number, day: string, value: unknown, keep =
 			db().prepare("UPDATE bs_plays SET steps = '[]' WHERE day = ? AND player = ? AND i = ?").run(day, p.id, i);
 			return { near: better };
 		}
-		s = maker(r.id).score(r.secret, late ? undefined : value, { left, crowd: crowdOf(day, i), pub: r.pub, steps: stepsOf(pl) });
+		s = maker(r.id).score(r.secret, late ? undefined : value, { left, crowd: crowdOf(day, i), pub: r.pub, steps: stepsOf(pl), ruling: rulingOf(r, value) });
 		if (pl.card === 'second' && !first && s.base < 100 && !late) {
 			db().prepare('UPDATE bs_plays SET first = ?, ends_at = ? WHERE day = ? AND player = ? AND i = ?').run(JSON.stringify({ s, left }), now, day, p.id, i);
 			return { retry: { base: s.base, you: s.you } };
@@ -470,7 +489,7 @@ export function peek(p: Player, i: number, day: string, typed: string): { ok: bo
 	if (pl.card !== 'peek' || !m.peek) throw new Refused('You need a Crowd Peek card for that.');
 	if (pl.peeks >= 3) throw new Refused('All three checks are used.');
 	db().prepare('UPDATE bs_plays SET peeks = peeks + 1 WHERE day = ? AND player = ? AND i = ?').run(day, p.id, i);
-	return { ...m.peek(r.secret, typed.slice(0, 60), crowdOf(day, i)), left: 2 - pl.peeks };
+	return { ...m.peek(r.secret, typed.slice(0, 60), crowdOf(day, i), rulingOf(r, typed)), left: 2 - pl.peeks };
 }
 
 /** The rounds in the strengths graph: 90 days' worth, or since it was last wiped. */
@@ -680,10 +699,11 @@ export const bench = {
 		return out;
 	},
 	near: (id: RoundId, seed: string, value: unknown) => meant(sample(id, seed), value),
+	consider: (b: Brain | null, id: RoundId, seed: string, value: unknown) => judge(b, sample(id, seed), value),
 	answer(id: RoundId, seed: string, value: unknown, left: number): RoundResult {
 		const r = sample(id, seed), m = maker(id);
 		const steps = m.step ? bench.steps(id, seed, Array.isArray(value) ? value : []) : undefined;
-		const s = m.score(r.secret, value, { left, crowd: { total: 0, count: () => 0 }, pub: r.pub, steps });
+		const s = m.score(r.secret, value, { left, crowd: { total: 0, count: () => 0 }, pub: r.pub, steps, ruling: rulingOf(r, value) });
 		const speed = s.noSpeed || s.base < 40 ? 0 : Math.round(s.base * 0.1 * left);
 		return { i: 0, id, base: s.base, speed, score: s.base + speed, card: null, you: s.you, best: s.best, note: s.note, reveal: s.reveal, beat: Math.min(99, Math.round(100 * usually(s.base, speed))), crowd: info(id).ui === 'pin' ? { pins: [], total: 0 } : undefined };
 	}

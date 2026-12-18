@@ -1,5 +1,6 @@
 // What Brainstack uses to write questions by itself: asking Gemini (with the same key and model as
 // Cortex), and the checks every question has to pass, since nobody reads them before they're played.
+import { db } from './store';
 import { BANNED_STEMS, BANNED_WORDS } from '$lib/server/profanity';
 
 export interface Brain { key: string; model: string }
@@ -36,21 +37,47 @@ export function problem(x: Sourced, notes: string): string | null {
 	return null;
 }
 
+
+// ── Our share ──
+// The free plan allows 500 requests a day for everything on the site, Cortex's own answers included, so
+// Brainstack keeps to a part of it: BRAINSTACK_AI_DAILY, or this many. Writing questions stops earlier
+// than marking answers does. (Google's day starts at midnight in California.)
+const DAILY = 160, WRITING = 0.6;
+const theirDay = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Los_Angeles' });
+let outUntil = 0;
+/** How many requests have been made today, and how many may be. */
+export const spent = () => ({ n: (db().prepare('SELECT n FROM bs_ai WHERE day = ?').get(theirDay()) as { n: number } | undefined)?.n ?? 0, of: Number(process.env.BRAINSTACK_AI_DAILY) || DAILY });
+function spend(share: 'writing' | 'marking') {
+	if (Date.now() < outUntil) throw new Error('Gemini’s daily limit is used up');
+	const { n, of } = spent();
+	if (n >= of * (share === 'writing' ? WRITING : 1)) throw new Error('Brainstack’s share of Gemini is used up for today');
+	db().prepare('INSERT INTO bs_ai (day, n) VALUES (?, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1').run(theirDay());
+}
+/** The whole day's allowance is gone: there's no use asking again before it's back. */
+async function used(res: Response): Promise<boolean> {
+	if (res.status !== 429) return false;
+	const t = await res.clone().text().catch(() => '');
+	if (!/PerDay/.test(t)) return false;
+	outUntil = Date.now() + Math.min(12 * 3600, Number(t.match(/"retryDelay":\s*"(\d+)/)?.[1]) || 3600) * 1000;
+	return true;
+}
+
 /** Ask for an answer in a set shape. (Through Gemini, like Cortex, with the same key and model.) */
-export async function ask<T>(b: Brain, system: string, text: string, item: object): Promise<T[]> {
-	const send = () => fetch(`https://generativelanguage.googleapis.com/v1beta/models/${b.model}:generateContent`, {
+export async function ask<T>(b: Brain, system: string, text: string, item: object, { waits = [10, 30, 60, 120, 240], ms = 150_000, share = 'writing' }: { /** Seconds before each new try, when it's busy. */ waits?: number[]; ms?: number; share?: 'writing' | 'marking' } = {}): Promise<T[]> {
+	const send = () => (spend(share), fetch(`https://generativelanguage.googleapis.com/v1beta/models/${b.model}:generateContent`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json', 'x-goog-api-key': b.key },
 		body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { maxOutputTokens: 8192, responseMimeType: 'application/json', responseSchema: { type: 'ARRAY', items: item } } }),
-		signal: AbortSignal.timeout(150_000)
-	}).catch(() => null);
+		signal: AbortSignal.timeout(ms)
+	}).catch(() => null));
 	let res = await send();
 	// Too busy: worth waiting for, since nobody is.
-	for (const secs of [10, 30, 60, 120, 240]) {
-		if (res && res.status !== 429 && res.status < 500) break;
+	for (const secs of waits) {
+		if (res && ((res.status !== 429 && res.status < 500) || (await used(res)))) break;
 		await new Promise((ok) => setTimeout(ok, secs * 1000));
 		res = await send();
 	}
+	if (res && (await used(res))) throw new Error('Gemini’s daily limit is used up');
 	if (!res?.ok) throw new Error(`Gemini ${res ? `answered ${res.status}` : 'took too long'}`);
 	const out = ((await res.json()).candidates?.[0]?.content?.parts ?? []).filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text ?? '').join('');
 	const got = JSON.parse(out);
