@@ -1,7 +1,7 @@
 // Brainstack's day: one reset for the whole world, at midnight UTC.
 const DAY = 86_400_000;
-/** The first stack (number 1). */
-export const FIRST_DAY = '2026-12-14';
+/** The first stack (number 1): the day it launched. */
+export const FIRST_DAY = '2026-12-18';
 export const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 export const dayNow = () => dayOf(Date.now());
 export const addDays = (day: string, n: number) => dayOf(Date.parse(day) + n * DAY);

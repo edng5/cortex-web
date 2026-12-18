@@ -1,6 +1,8 @@
 // Brainstack's server toolkit: the day's random numbers, matching typed answers, the crowd's
 // share of each answer, and what every kind of round has to provide.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import type { RoundId } from '$lib/games/brainstack/types';
 
 // ── Random numbers from a seed (the same seed always gives the same puzzle) ──
@@ -91,6 +93,9 @@ export function fresh<T>(r: Rng, items: readonly T[], key: (t: T) => string, use
 	const left = items.filter((i) => !used.has(key(i)));
 	return r.pick(left.length ? left : items);
 }
+
+/** Whether a round's pictures or recordings are on this machine (data/brainstack has to be shipped with the site). */
+export const shipped = (folder: 'pics' | 'sounds') => fs.existsSync(path.resolve(process.cwd(), 'data/brainstack', folder));
 
 export const clamp = (v: number, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
 export const hash = (s: string) => crypto.createHash('sha256').update(s).digest('hex').slice(0, 12);

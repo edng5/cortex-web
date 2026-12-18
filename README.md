@@ -161,12 +161,11 @@ streak, XP, badges, energy, phrase levels) is kept in the visitor's browser.
 - **Deploy:** `npm run build && npm start` (adapter-node). Works on Fly.io, Render, Railway,
   or a VPS. Ship the `content/`, `data/` and `.cache/` folders, or run `npm run ingest` at build time.
 
-## Brainstack (coming soon)
+## Brainstack
 
-Six short puzzles a day, the same for everyone in the world, graded on the day's curve. It's in the
-games menu as "Coming soon": it opens on a development server only. To open it on the live site, set
-`BRAINSTACK_OPEN=1` **and** remove `soon: true` from its entry in `src/lib/games/registry.ts`. Set
-`FIRST_DAY` in `src/lib/server/brainstack/clock.ts` to the launch date first, so the stacks count from 1.
+Six short puzzles a day, the same for everyone in the world, graded on the day's curve. It opened on 18
+December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number 1). Set
+`BRAINSTACK_OPEN=0` to close it if you ever have to.
 
 - **The day** is made once, at random, and kept in the database (`bs_days`), so nobody can work it out
   from the code. It changes at midnight UTC for the whole world. Answers never reach the browser.
@@ -174,14 +173,21 @@ games menu as "Coming soon": it opens on a development server only. To open it o
   `src/lib/games/brainstack/rounds` (playing). A new kind needs an entry in
   `src/lib/games/brainstack/types.ts`, a maker, and a component. Try any round from the link at the
   bottom of the game's home screen (development only).
-- **Families**: Knowledge (places included), Logic, Words & Math, Visual, Speed, Auditory. A day has at
+- **Families**: Knowledge (places included), Logic, Cognition (words and math),
+  Visual, Speed, Auditory. A day has at
   least four of them, two at most from any, and at most one round that's chess, about places, or has
   to be heard. A round to be heard carries a quiet one for players who can't listen.
 - **Checks**: `npx tsx --tsconfig tsconfig.json scripts/brainstack/check.ts` (every kind of puzzle and
   400 days of lineups) and `scripts/brainstack/simulate.ts <folder>` (pretend players, streaks, cards,
   leagues, in a throwaway database).
-- **This Week** (news) only comes up with approved questions: `npx tsx --env-file=.env
-  scripts/brainstack/news.ts` drafts them from Wikipedia, then `--approve` lets the game use them.
+- **This Week** (news) looks after itself: every four days, when someone opens the game, the server writes
+  new questions from Wikipedia's Current events with the same Gemini key and model as Cortex, checks them,
+  and puts them to use. Nobody reads them first; `src/lib/server/brainstack/news.ts` says what a question
+  has to pass. Without a key, or with too few that pass, the round just doesn't come up. Set
+  `BRAINSTACK_NEWS=0` to stop it. `scripts/brainstack/news.ts` shows the current questions, and can remove
+  them or add your own.
+- **Scores** come from the server only. Accounts' best day, best streak and monthly points in each category
+  also go on the games menu's scoreboard.
 - **Content** is in `src/lib/server/brainstack/data`; the other scripts in `scripts/brainstack` say how
   each file was made. Photos and logos are in `data/brainstack/pics`, recordings in
   `data/brainstack/sounds` (Wikimedia Commons, free licences; who made each is in `pics.json`,

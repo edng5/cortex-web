@@ -27,8 +27,9 @@ export const GAMES = {
 	// Online games: ratings are kept separately (ratings.ts); listed so their themes save to accounts.
 	chess: { boards: [] as number[], max: 0 },
 	fourrow: { boards: [] as number[], max: 0 },
-	// Brainstack scores on the server (server/brainstack); listed so its settings save to accounts.
-	brainstack: { boards: [] as number[], max: 0 }
+	// Brainstack: best day, best streak, and points in each category. Worked out and kept by the server (server/brainstack), so
+	// the page can't send scores for it.
+	brainstack: { boards: [1, 2, 3, 4, 5, 6, 7, 8], max: 0, server: true }
 } as const;
 export type GameId = keyof typeof GAMES;
 export const isGame = (g: string): g is GameId => Object.hasOwn(GAMES, g);
@@ -57,8 +58,12 @@ export function maskEmail(email: string): string {
 	return `${shown}•••@${domain}`;
 }
 
-/** Keep the player's best score on this board (and the level it was reached at). Returns their best after this run. */
-export function submitScore(userId: string, game: GameId, board: number, score: number, level: number | null = null): number {
+/**
+ * Keep the player's best score on this board (and the level it was reached at). Returns their best
+ * after this run. `more`: for boards that add up over a month, the total so far of all time (`ever`),
+ * and the month it counts for if that isn't this one.
+ */
+export function submitScore(userId: string, game: GameId, board: number, score: number, level: number | null = null, more: { ever?: number; month?: string } = {}): number {
 	const db = getDb();
 	db.prepare(
 		`INSERT INTO game_scores (user_id, game, mission, best, level, updated_at) VALUES (?, ?, ?, ?, ?, ?)
@@ -66,14 +71,14 @@ export function submitScore(userId: string, game: GameId, board: number, score: 
 		   level = CASE WHEN excluded.best > best THEN excluded.level ELSE level END,
 		   updated_at = CASE WHEN excluded.best > best THEN excluded.updated_at ELSE updated_at END,
 		   best = MAX(best, excluded.best)`
-	).run(userId, game, board, score, level, Date.now());
+	).run(userId, game, board, more.ever ?? score, level, Date.now());
 	db.prepare(
 		`INSERT INTO game_monthly (user_id, game, mission, month, best, level, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(user_id, game, mission, month) DO UPDATE SET
 		   level = CASE WHEN excluded.best > best THEN excluded.level ELSE level END,
 		   updated_at = CASE WHEN excluded.best > best THEN excluded.updated_at ELSE updated_at END,
 		   best = MAX(best, excluded.best)`
-	).run(userId, game, board, monthOf(Date.now()), score, level, Date.now());
+	).run(userId, game, board, more.month ?? monthOf(Date.now()), score, level, Date.now());
 	const row = db.prepare('SELECT best FROM game_scores WHERE user_id = ? AND game = ? AND mission = ?').get(userId, game, board) as
 		| { best: number }
 		| undefined;

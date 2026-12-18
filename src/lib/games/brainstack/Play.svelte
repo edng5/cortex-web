@@ -388,7 +388,7 @@
 						<p><span class="soft">Best</span> {result.best}</p>
 						{#if result.note}<p class="soft small">{result.note}</p>{/if}
 						<p class="soft small">
-							Ahead of {result.beat}% of players{result.speed ? ` · +${result.speed} for speed` : ''}{cap ? ' · Capstone ×1.5' : ''}{result.card === 'double' ? ' · doubled' : ''}
+							{result.top ? 'Nobody has beaten that today' : `Ahead of ${result.beat}% of players`}{result.speed ? ` · +${result.speed} for speed` : ''}{cap ? ' · Capstone ×1.5' : ''}{result.card === 'double' ? ' · doubled' : ''}
 						</p>
 					</div>
 					{#if !bench}<div class="tower"><Stack lineup={t.lineup} results={t.results} skin={t.me.skin} drop={i} width={92} /></div>{/if}

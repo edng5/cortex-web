@@ -1,9 +1,7 @@
 // Knowledge: what you know, how close you get, and what everyone else said.
-import fs from 'node:fs';
-import path from 'node:path';
-import { dayNow } from '../clock';
 import { CLOSEST, COMPARE, CROWD, EMOJI, FACTS, HITS, SORT } from '../data/knowledge';
 import { RARE } from '../data/rarepick';
+import { NEWS_SIZE, newestNews, newsFor } from '../news';
 import { type Answer, type Crowd, type Makers, type SeriesSecret, answers, cap, clamp, fmt, fresh, hash, list, match, num, pct, plain, rarityScore, scoreSeries, share, text } from '../kit';
 
 const title = (s: string) => s.replace(/\b[a-z]/g, (c) => c.toUpperCase()).replace(/\b(And|Of|The|In|Of)\b/g, (w, _x, i) => (i ? w.toLowerCase() : w));
@@ -44,22 +42,6 @@ const mean = (a: number[]) => Math.round(a.reduce((x, y) => x + y, 0) / Math.max
 
 /** Several quick either/or or four-way questions, marked together at the end. */
 const seriesScore = (right: number, of: number) => [0, 0, 5, 15, 30, 50, 70, 85, 100][Math.round((right / of) * 8)] ?? 0;
-
-// ── This Week: approved news questions only (scripts/brainstack/news.ts drafts them) ──
-interface NewsSet { day: string; approved: boolean; items: { q: string; options: string[]; right: number; source: string }[] }
-/** The newest set. For a day's stack it has to be approved, and no more than five days old. */
-function newsSet(trying = false): NewsSet | null {
-	try {
-		const dir = path.resolve(process.cwd(), 'data/brainstack/news');
-		const f = fs.readdirSync(dir).filter((x) => x.endsWith('.json')).sort().at(-1);
-		if (!f) return null;
-		const s = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')) as NewsSet;
-		const old = (Date.parse(dayNow()) - Date.parse(s.day)) / 86_400_000;
-		return s.items.length >= 5 && (trying || (s.approved && old <= 5)) ? s : null;
-	} catch {
-		return null;
-	}
-}
 
 const COMMON_LETTERS = 'ABCDEFGHILMNOPRSTW';
 
@@ -220,12 +202,12 @@ export const knowledge: Makers = {
 		hint: (s: SeriesSecret) => `Number 6 is option ${s.right[5] + 1}, and number 5 is option ${s.right[4] + 1}.`
 	},
 	news: {
-		ready: () => !!newsSet(),
+		ready: () => !!newsFor(),
 		make() {
-			// (Trying the round out shows the latest draft, approved or not.)
-			const s = newsSet() ?? newsSet(true);
-			if (!s) throw new Error('No news questions yet: run scripts/brainstack/news.ts');
-			const items = s.items.slice(0, 5);
+			// (Trying the round out shows the newest set, even one that's been played.)
+			const s = newsFor() ?? newestNews();
+			if (!s) throw new Error('No news questions just now. New ones are on their way.');
+			const items = s.items.slice(0, NEWS_SIZE);
 			return { key: s.day, pub: { q: 'In the news', items: items.map(({ q, options }) => ({ q, options })), credit: 'From Wikipedia’s Current events, CC BY-SA' }, secret: { right: items.map((i) => i.right), names: [], info: items.map((i) => i.source) } };
 		},
 		score: (s, answer) => scoreSeries(s, answer, (n, of) => [0, 20, 40, 60, 80, 100][Math.round((n / of) * 5)])

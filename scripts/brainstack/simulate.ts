@@ -112,6 +112,18 @@ async function main() {
 			if (r === 5) return (res as any).finish;
 		}
 	};
+	// How a round compares: a better or quicker one never beats fewer players, and a perfect one reads like it.
+	{
+		const day = dayNow(), put = (p: string, base: number, speed: number) => db().prepare('INSERT INTO bs_plays (day, player, i, started_at, ends_at, done_at, base, speed, score, detail) VALUES (?, ?, 5, 0, 0, 1, ?, ?, ?, ?)').run(day, p, base, speed, base + speed, '{}');
+		const of = (i: number) => G.today(me(i)).results.find((r) => r.i === 5)!;
+		const scores: [number, number][] = [[100, 9], [100, 2], [100, 0], [90, 8], [60, 5], [30, 0], [0, 0]];
+		for (const [k, [base, speed]] of scores.entries()) put(me(k).id, base, speed);
+		const got = scores.map((_, k) => of(k));
+		ok('better rounds beat more players', got.every((r, k) => !k || r.beat <= got[k - 1].beat) && got[0].beat > got[2].beat, got.map((r) => r.beat));
+		ok('a perfect, quick round is near the top', got[0].beat >= 95 && got[0].beat <= 99 && got[0].top === true, got[0]);
+		ok('only the best says nobody did better', got.filter((r) => r.top).length === 1, got.map((r) => r.top));
+		db().exec('DELETE FROM bs_plays');
+	}
 	// Day 1: the rules of playing.
 	{
 		const day = dayNow(), p = me(0);
@@ -152,9 +164,13 @@ async function main() {
 		ok('Second Chance offers another go', !!first.retry, first);
 		G.again(me(4), 0, day);
 		clock += 2000;
-		const second = G.answer(me(4), 0, day, answerFor(roundsFor(day)[0].id, roundsFor(day)[0].secret)) as any;
-		// (A few kinds of round have no ready-made answer to try with.)
-		ok('and keeps the better one', answerFor(roundsFor(day)[0].id, roundsFor(day)[0].secret) === undefined || second.result.base > first.retry.base, second.result.base);
+		// (The pretend answers are partly chance, so take one that scores; a few kinds of round have none.)
+		const { maker } = await import('../../src/lib/server/brainstack/day'), one = roundsFor(day)[0];
+		const worth = (a: unknown) => maker(one.id).score(one.secret, a, { left: 1, crowd: { total: 0, count: () => 0 }, pub: one.pub }).base;
+		const tries = Array.from({ length: 40 }, () => answerFor(one.id, one.secret)), good = tries.find((a) => a !== undefined && worth(a) > first.retry.base);
+		ok('its answers can score', good !== undefined || tries[0] === undefined, one.id);
+		const second = G.answer(me(4), 0, day, good) as any;
+		ok('and keeps the better one', good === undefined || second.result.base > first.retry.base, [one.id, second.result.base]);
 		ok('Hint gives a hint', !!card(5, 'hint').round!.hint);
 		refuses('someone else’s card', () => { G.start(me(6), 0, day); G.useCard(me(6), 0, day, give(7, 'time')); });
 		refuses('using a shield by hand', () => G.useCard(me(6), 0, day, give(6, 'shield')));
@@ -274,6 +290,33 @@ async function main() {
 		for (const c of G.openPack(me(9)).cards.slice(0, 1)) seen[c.kind] = (seen[c.kind] ?? 0) + 1;
 	}
 	console.log('first cards of 4,000 packs, %:', Object.entries(seen).sort((a, c) => c[1] - a[1]).map(([k, n]) => `${k} ${(n / 40).toFixed(1)}`).join(', '));
+	{
+		// The games menu's scoreboard: each account's best day and streak, and no guests.
+		const { getAllTime, GAMES } = await import('../../src/lib/server/scores');
+		const best = db().prepare('SELECT MAX(r.total) t FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE p.user_id IS NOT NULL').get() as { t: number }, streak = db().prepare('SELECT MAX(best) s FROM bs_players WHERE user_id IS NOT NULL').get() as { s: number };
+		const top = getAllTime().games.brainstack.top;
+		ok('the menu shows the best day', top[1][0]?.score === best.t, [top[1], best.t]);
+		ok('and the best streak', top[2][0]?.score === streak.s, [top[2], streak.s]);
+		// Each category's leader: the menu and the game's own board agree, with sums worked out again here.
+		const { FAMILY_IDS } = await import('../../src/lib/games/brainstack/types'), { getMonthly } = await import('../../src/lib/server/scores');
+		const month = dayNow().slice(0, 7), cats = G.boards(me(20)).families, menu = getMonthly();
+		const plays = db().prepare('SELECT x.player, x.day, x.i, x.quiet, x.score FROM bs_plays x JOIN bs_runs r ON r.day = x.day AND r.player = x.player JOIN bs_players p ON p.id = x.player WHERE r.finished_at IS NOT NULL AND p.user_id IS NOT NULL').all() as { player: string; day: string; i: number; quiet: number; score: number }[];
+		FAMILY_IDS.forEach((f, k) => {
+			const now = new Map<string, number>(), ever = new Map<string, number>();
+			for (const x of plays) {
+				const r = roundsFor(x.day)[x.i], id = x.quiet && r.quiet ? r.quiet.id : r.id;
+				if (info(id).family !== f) continue;
+				ever.set(x.player, (ever.get(x.player) ?? 0) + x.score);
+				if (x.day.startsWith(month)) now.set(x.player, (now.get(x.player) ?? 0) + x.score);
+			}
+			const most = (m: Map<string, number>) => Math.max(0, ...m.values());
+			ok(`${f}: this month’s leader`, (cats[k].rows[0]?.total ?? 0) === most(now) && (menu.month !== month || !now.size || menu.games.brainstack.boards[3 + k]?.score === most(now)), [cats[k].rows[0], most(now), menu.games.brainstack.boards[3 + k]]);
+			ok(`${f}: the all-time leader`, getAllTime().games.brainstack.top[3 + k][0]?.score === most(ever), [getAllTime().games.brainstack.top[3 + k][0], most(ever)]);
+			ok(`${f}: you, if you aren’t in the top three`, cats[k].rows.some((r) => r.you) || !now.has(me(20).id) || (cats[k].you?.total === now.get(me(20).id) && cats[k].you!.rank > 3), cats[k].you);
+			ok(`${f}: level scores share a rank`, cats[k].rows.every((r, j, a) => r.rank === 1 + a.findIndex((x) => x.total === r.total)), cats[k].rows);
+		});
+		ok('whose scores the page can’t send', 'server' in GAMES.brainstack);
+	}
 	ok('rounds to be heard came up, and were swapped for some', heard > 20 && swapped > 3, [heard, swapped]);
 	console.log(`${checks} checks, ${bad ? `${bad} FAILED` : 'all passed'}`);
 	process.exit(0);

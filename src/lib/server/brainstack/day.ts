@@ -13,6 +13,7 @@ import { quiz, setDay } from './rounds/quiz';
 import { reason } from './rounds/reason';
 import { speed } from './rounds/speed';
 import { sound } from './rounds/sound';
+import { newsSettled } from './news';
 import { db } from './store';
 
 const MAKERS: Makers = { ...knowledge, ...logic, ...math, ...words, ...eye, ...places, ...quiz, ...reason, ...speed, ...sound };
@@ -130,7 +131,9 @@ export function warm() {
 	const t = addDays(dayNow(), 1);
 	if (warmed === t) return;
 	warmed = t;
-	setTimeout(() => {
+	setTimeout(async () => {
+		// If new questions are being written for This Week, wait for them.
+		await newsSettled();
 		try {
 			roundsFor(t);
 		} catch (err) {

@@ -1,6 +1,5 @@
 // Brainstack's API: GET today, boards, profile, pic?id=…, clip?id=…; POST start, answer, again, step, card, peek,
-// pack, skin, friend (and, while developing, bench). Open only on a development server until the
-// game launches: set BRAINSTACK_OPEN=1 to open it on the live site.
+// pack, skin, friend (and, while developing, bench). BRAINSTACK_OPEN=0 closes it, if it ever has to be.
 import fs from 'node:fs';
 import path from 'node:path';
 import { error, json } from '@sveltejs/kit';
@@ -9,19 +8,21 @@ import { env } from '$env/dynamic/private';
 import { ROUNDS, type RoundId } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
 import { Refused, addFriend, again, answer, bench, boards, mayPic, openPack, peek, playerFor, profile, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { geminiModel } from '$lib/server/gemini';
+import { keepNews } from '$lib/server/brainstack/news';
 import { picIds } from '$lib/server/brainstack/rounds/places';
 import { logoIds } from '$lib/server/brainstack/rounds/quiz';
 import { clipIds } from '$lib/server/brainstack/rounds/sound';
 import type { RequestHandler } from './$types';
 
-const open = () => dev || env.BRAINSTACK_OPEN === '1';
+const open = () => dev || env.BRAINSTACK_OPEN !== '0';
 const tell = (err: unknown): never => {
 	if (err instanceof Refused) error(400, err.message);
 	throw err;
 };
 
 export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
-	if (!open()) error(404, 'Brainstack is coming soon.');
+	if (!open()) error(404, 'Brainstack is closed just now. Try again later.');
 	const p = playerFor(locals.user, locals.visitorId, false);
 	if (params.action === 'pic' || params.action === 'clip') {
 		const id = url.searchParams.get('id') ?? '', sound = params.action === 'clip';
@@ -30,14 +31,18 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: { 'content-type': sound ? 'audio/mpeg' : 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
 	}
 	setHeaders({ 'cache-control': 'no-store' });
-	if (params.action === 'today') return json(today(p));
+	if (params.action === 'today') {
+		// This Week's questions look after themselves (BRAINSTACK_NEWS=0 stops new ones being written).
+		if (env.BRAINSTACK_NEWS !== '0') keepNews(env.GEMINI_API_KEY ? { key: env.GEMINI_API_KEY, model: geminiModel() } : null);
+		return json(today(p));
+	}
 	if (params.action === 'boards') return json(boards(p));
 	if (params.action === 'profile') return json(profile(p));
 	error(404, 'Not found.');
 };
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
-	if (!open()) error(404, 'Brainstack is coming soon.');
+	if (!open()) error(404, 'Brainstack is closed just now. Try again later.');
 	const p = playerFor(locals.user, locals.visitorId);
 	// Plenty for playing; only stops floods.
 	if (!rateLimit(`brainstack:${p.id}`, 240, 5 * 60_000)) error(429, 'Too fast. Wait a moment.');

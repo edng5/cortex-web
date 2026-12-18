@@ -4,7 +4,6 @@
   logo) where players log in for the leaderboards and online play, and choose the name shown. Used on the left of the E.Ngine Games node (desktop) and in the games pop-up.
 -->
 <script lang="ts">
-	import { dev } from '$app/environment';
 	import { GAMES, type GameId } from '$lib/games/registry';
 	import { session } from '$lib/session.svelte';
 	import MonthlyBoard from './MonthlyBoard.svelte';
@@ -13,11 +12,7 @@
 
 	/** The menu's buttons. */
 	const TILES = GAMES.filter((g) => !g.hidden);
-	/** Games still to come are on show but don't open (except while developing them). */
-	const waiting = (id: GameId) => !dev && !!TILES.find((g) => g.id === id)?.soon;
-	const open = (id: GameId) => {
-		if (!waiting(id)) onpick(id);
-	};
+	const open = (id: GameId) => onpick(id);
 
 	/** The game previewed (pointed at or focused). */
 	let shown = $state<GameId>(TILES[0].id);
@@ -121,11 +116,7 @@
 					<p class="blurb" class:shown={g.id === shown}><strong>{g.title}.</strong> {g.blurb}</p>
 				{/each}
 			</div>
-			{#if waiting(preview.id)}
-				<span class="play waiting">Coming soon</span>
-			{:else}
-				<button class="play" onclick={() => open(preview.id)}>{preview.soon ? 'Try' : 'Play'} {preview.title}</button>
-			{/if}
+			<button class="play" onclick={() => open(preview.id)}>Play {preview.title}</button>
 		</div>
 		{#each [1, 2] as r (r)}
 			<ul class="row-games">
@@ -134,8 +125,6 @@
 						<button
 							class="game"
 							class:on={shown === g.id}
-							class:awaited={waiting(g.id)}
-							aria-disabled={waiting(g.id)}
 							style="--accent: {g.accent}"
 							onpointerenter={() => (shown = g.id)}
 							onfocus={() => (shown = g.id)}
@@ -144,7 +133,7 @@
 							<img src={g.icon} alt="" width="44" height="44" />
 							<span class="text">
 								<span class="title">{g.title}</span>
-								<span class="line">{g.soon ? 'Coming soon' : g.tagline}</span>
+								<span class="line">{g.tagline}</span>
 							</span>
 						</button>
 					</li>
@@ -168,7 +157,13 @@
 
 </div>
 <div class="side"><MonthlyBoard /></div>
-</div></div>
+</div>
+<!-- The next big one: on show, greyed out, until it's ready. -->
+<button class="next-up" type="button" aria-disabled="true" aria-label="Wildbytes: coming soon">
+	<img src="/games/logos/wildbytes.svg" alt="" width="1315" height="407" />
+	<span>Coming soon</span>
+</button>
+</div>
 
 <style>
 	/* Menu and monthly leaderboard side by side when there's room, else stacked. */
@@ -354,21 +349,53 @@
 		padding: 0;
 		list-style: none;
 	}
+	/* Wildbytes: a banner across the bottom, its logo faded back and the words over it. */
+	.next-up {
+		position: relative;
+		display: grid;
+		place-items: center;
+		width: 100%;
+		margin-top: 14px;
+		padding: 12px 16px;
+		border-radius: 12px;
+		border: 1px dashed rgba(148, 163, 184, 0.45);
+		background: linear-gradient(100deg, rgba(100, 116, 139, 0.16), rgba(10, 14, 26, 0.92) 45%, rgba(100, 116, 139, 0.16));
+		color: inherit;
+		font: inherit;
+		cursor: default;
+		overflow: hidden;
+	}
+	.next-up img {
+		display: block;
+		width: auto;
+		max-width: 100%;
+		height: 104px;
+		filter: grayscale(1);
+		opacity: 0.5;
+	}
+	.next-up span {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		font-size: clamp(0.95rem, 3.4cqw, 1.3rem);
+		font-weight: 800;
+		letter-spacing: 0.22em;
+		text-indent: 0.22em;
+		text-transform: uppercase;
+		color: #f1f5f9;
+		text-shadow: 0 2px 14px #05070d, 0 0 4px #05070d;
+		background: linear-gradient(transparent 32%, rgba(5, 7, 13, 0.62) 40% 60%, transparent 68%);
+	}
+	.next-up:focus-visible {
+		outline: 2px solid #94a3b8;
+		outline-offset: 2px;
+	}
 	.game.soon {
 		--accent: #64748b;
 		cursor: default;
 		border-style: dashed;
 		opacity: 0.75;
-	}
-	/* A named game that isn't out yet. */
-	.game.awaited {
-		cursor: default;
-	}
-	.play.waiting {
-		background: none;
-		border: 1px dashed var(--accent);
-		color: var(--accent);
-		cursor: default;
 	}
 	.mystery {
 		flex: none;

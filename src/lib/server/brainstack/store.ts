@@ -105,6 +105,11 @@ export function db(): Database.Database {
 			PRIMARY KEY (week, player)
 		);
 		CREATE INDEX IF NOT EXISTS bs_leagues_group ON bs_leagues(week, tier, grp);
+		CREATE TABLE IF NOT EXISTS bs_news (
+			day       TEXT PRIMARY KEY,         -- when they were written
+			items     TEXT NOT NULL,            -- JSON: This Week's questions (see news.ts)
+			made_at   INTEGER NOT NULL
+		);
 		CREATE TABLE IF NOT EXISTS bs_friends (
 			a         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
 			b         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
@@ -115,6 +120,7 @@ export function db(): Database.Database {
 	const cols = (d.prepare('PRAGMA table_info(bs_plays)').all() as { name: string }[]).map((c) => c.name);
 	if (!cols.includes('steps')) d.exec('ALTER TABLE bs_plays ADD COLUMN steps TEXT'); // JSON: guesses so far
 	if (!cols.includes('quiet')) d.exec('ALTER TABLE bs_plays ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0'); // 1: the quiet round, for someone who can't listen
+	if (!cols.includes('family')) d.exec('ALTER TABLE bs_plays ADD COLUMN family TEXT'); // the round's category, for the category leaders
 	ready = true;
 	return d;
 }

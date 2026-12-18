@@ -7,7 +7,7 @@ import { MEMES } from '../data/memes';
 import { CAST, FLICKS, POP, type Shelf } from '../data/pop';
 import { GAPS, ODD, PHRASES } from '../data/quiz';
 import { ELEMENTS, type Field, GROUPS, LAB } from '../data/science';
-import { type Ask, type Makers, type Rng, type SeriesSecret, askAll, fresh, hash, lastTwo, outOfFour, outOfTwo, scoreSeries, unused } from '../kit';
+import { type Ask, type Makers, type Rng, type SeriesSecret, askAll, fresh, hash, lastTwo, outOfFour, outOfTwo, scoreSeries, shipped, unused } from '../kit';
 
 const four = { score: (s: SeriesSecret, answer: unknown) => scoreSeries(s, answer, outOfFour), hint: lastTwo };
 const SHELVES: Shelf[] = ['Books', 'Games', 'Films'];
@@ -180,7 +180,7 @@ export const quiz: Makers = {
 		...four
 	},
 	logo: {
-		ready: () => logos.length >= 20,
+		ready: () => logos.length >= 20 && shipped('pics'),
 		make(r, used) {
 			const asks = unused(r, logos, (x) => x.id, used, 6).map((l): Ask => ({ right: l.name, wrong: decoys(r, l, logos), key: l.id, show: { pic: l.id } }));
 			return askAll(r, asks, { q: 'Whose logo is it?', credit: 'Logos belong to their owners, and are shown only to be named.' });

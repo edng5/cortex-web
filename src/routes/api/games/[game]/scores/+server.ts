@@ -23,6 +23,7 @@ export const POST: RequestHandler = async ({ locals, params, request, url }) => 
 	if (!isGame(game)) error(404, 'No such game.');
 	if (!locals.user) error(401, 'Log in to appear on the global high scores.');
 	if (!keysConfigured()) error(503, 'High scores are not set up yet.');
+	if ('server' in GAMES[game]) error(400, 'This game’s scores are kept by the server.');
 	const body = await request.json().catch(() => null);
 	const board = Number(body?.board ?? body?.mission);
 	const score = Number(body?.score);

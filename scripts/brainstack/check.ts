@@ -12,6 +12,12 @@ import { MEMES } from '../../src/lib/server/brainstack/data/memes';
 import { CAST, FLICKS, POP } from '../../src/lib/server/brainstack/data/pop';
 import { GROUPS, LAB } from '../../src/lib/server/brainstack/data/science';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { problem } from '../../src/lib/server/brainstack/news';
+
+// (A database of its own, so the real one isn't touched.)
+process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bs-check-')), 'check.db');
 import { marks } from '../../src/lib/server/brainstack/rounds/words';
 import { checkPlaces } from '../../src/lib/server/brainstack/rounds/places';
 
@@ -159,4 +165,25 @@ for (let d = 0; d < 400; d++) {
 	recent.length = Math.min(recent.length, 6);
 }
 console.log('400 lineups in', Math.round(performance.now() - t0), 'ms; times each came up:', [...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+// This Week publishes without anyone reading it first: its checks have to catch each kind of mistake.
+{
+	const src = 'The comet survey names the newly found moon of Uranus Puck II after a public vote.', notes = `* ${src}\n* Something else happened.`;
+	const q = { q: 'Which planet has a newly found moon called Puck II?', options: ['Saturn', 'Uranus', 'Neptune', 'Jupiter'], right: 1, source: src };
+	const cases: [string, object, boolean][] = [
+		['a sound question', {}, true],
+		['a made-up sentence', { source: 'Scientists say the moon is in fact made of cheese, and always was.' }, false],
+		['an answer its sentence doesn’t hold', { right: 0 }, false],
+		['two answers in the sentence', { options: ['Saturn', 'Uranus', 'moon', 'Jupiter'] }, false],
+		['an answer in the question', { q: 'Which planet, Uranus or not, has a moon called Puck II?' }, false],
+		['three options', { options: ['Saturn', 'Uranus', 'Neptune'] }, false],
+		['the same option twice', { options: ['Saturn', 'Uranus', 'saturn', 'Jupiter'] }, false],
+		['no right answer', { right: 7 }, false],
+		['grim news', { q: 'Which planet has a moon named after people killed this week?' }, false],
+		['nothing at all', { q: null, options: null }, false]
+	];
+	for (const [what, change, ok] of cases) if ((problem({ ...q, ...change } as any, notes) === null) !== ok) {
+		bad++;
+		console.log('NEWS CHECK WRONG ABOUT', what, problem({ ...q, ...change } as any, notes));
+	}
+}
 console.log(bad ? `${bad} PROBLEMS` : 'ALL GOOD');

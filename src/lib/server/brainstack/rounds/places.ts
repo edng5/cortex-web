@@ -3,7 +3,7 @@
 import COUNTRIES from '../data/countries.json';
 import PICS from '../data/pics.json';
 import { CITIES, COMPASS, COUNTRY_NAMES, HOPS, OUTLINES } from '../data/places';
-import { type Answer, type Ask, type Makers, answers, askAll, bearing, cap, clamp, fresh, hash, km, lastTwo, list, match, num, outOfFour, plain, scoreSeries, unused } from '../kit';
+import { type Answer, type Ask, type Makers, answers, askAll, bearing, cap, clamp, fresh, hash, km, lastTwo, list, match, num, outOfFour, plain, scoreSeries, shipped, unused } from '../kit';
 
 interface Country { name: string; n: string[]; area: number; c: [number, number]; w: number; h: number; o: string }
 const LAND = COUNTRIES as unknown as Country[];
@@ -71,7 +71,7 @@ export const places: Makers = {
 		hint: (s: { name: string; lat: number; lon: number }[]) => s.map((c) => `${c.name} is ${quarter(c.lat, c.lon)}`).join('; ') + '.'
 	},
 	snapshot: {
-		ready: () => pics('snapshot').length >= 10,
+		ready: () => pics('snapshot').length >= 10 && shipped('pics'),
 		make(r, used) {
 			const p = fresh(r, pics('snapshot'), (x) => x.id, used);
 			return { key: p.id, pub: { mode: 'photo', pic: p.id, items: [{ name: 'Where was this taken?' }] }, secret: p };
@@ -80,7 +80,7 @@ export const places: Makers = {
 		hint: (s: Pic) => `It’s ${quarter(s.lat, s.lon)}, in or near ${area(s.lat, s.lon)}.`
 	},
 	above: {
-		ready: () => pics('above').length >= 10,
+		ready: () => pics('above').length >= 10 && shipped('pics'),
 		make(r, used) {
 			const asks = unused(r, pics('above'), (x) => x.id, used, 4).map((p): Ask => {
 				// The wrong ones are far enough away to be told apart.

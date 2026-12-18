@@ -5,7 +5,7 @@ export type Family = 'knowledge' | 'logic' | 'words' | 'eye' | 'speed' | 'sound'
 export const FAMILIES: Record<Family, { name: string; blurb: string }> = {
 	knowledge: { name: 'Knowledge', blurb: 'Science, places, pop culture and the past' },
 	logic: { name: 'Logic', blurb: 'Grids, routes, riddles, code and chess' },
-	words: { name: 'Words & Math', blurb: 'Letters, languages and quick sums' },
+	words: { name: 'Cognition', blurb: 'Letters, languages and quick sums' },
 	eye: { name: 'Visual', blurb: 'Look closely, remember well' },
 	speed: { name: 'Speed', blurb: 'Quick hands and a steady eye' },
 	sound: { name: 'Auditory', blurb: 'Tunes, beats and what made that noise' }
@@ -76,7 +76,7 @@ export const ROUNDS = {
 	bestmove: { name: 'Best Move', family: 'logic', ui: 'chess', seconds: 75, rule: 'Play the strongest move you can find.', chess: true },
 	matein2: { name: 'Mate in 2', family: 'logic', ui: 'chess', seconds: 90, rule: 'Checkmate in two moves, whatever they reply.', chess: true },
 	knight: { name: 'Knight Route', family: 'logic', ui: 'knight', seconds: 60, rule: 'Get the knight to the star. Avoid attacked squares.', chess: true },
-	// Words & Math
+	// Cognition (words and math)
 	target: { name: 'Hit the Number', family: 'words', ui: 'target', seconds: 75, rule: 'Reach the target. Close still counts, fewer numbers is better.' },
 	signs: { name: 'Fill the Signs', family: 'words', ui: 'signs', seconds: 60, rule: 'Put + − × ÷ between the numbers, worked left to right.' },
 	biggest: { name: 'Biggest Number', family: 'words', ui: 'biggest', seconds: 50, rule: 'Place every tile to make the largest result.' },
@@ -234,8 +234,10 @@ export interface RoundResult {
 	/** The best answer, in words. */
 	best: string;
 	note?: string;
-	/** Share of players you beat in this round (0 to 100). */
+	/** Share of players you beat in this round (0 to 99), speed included. */
 	beat: number;
+	/** Nobody has done better in it today. */
+	top?: boolean;
 	/** Anything the round's component draws in the reveal (the real spot, the solution…). */
 	reveal?: unknown;
 	/** Where everyone else's pins went, or the most common answers. */

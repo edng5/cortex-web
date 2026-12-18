@@ -3,9 +3,9 @@
 import crypto from 'node:crypto';
 import { decrypt, keysConfigured } from '$lib/server/crypto';
 import { getPlayerName } from '$lib/server/player-name';
-import { maskEmail } from '$lib/server/scores';
+import { maskEmail, submitScore } from '$lib/server/scores';
 import {
-	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, type FinishInfo, HAND_MAX, LEAGUES, type Me, PACK_SIZE, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf
+	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, FAMILY_IDS, type Family, type FinishInfo, HAND_MAX, LEAGUES, type Me, PACK_SIZE, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf
 } from '$lib/games/brainstack/types';
 import { addDays, dayNow, daysBetween, resetAt, stackNo, weekOf } from './clock';
 import { type DayRound, maker, roundsFor, sample, warm } from './day';
@@ -21,6 +21,20 @@ const no = (msg: string): never => {
 export interface Player { id: string; user_id: string | null; xp: number; streak: number; best: number; last_day: string | null; days: number; skin: string; bonus: number; tier: number; code: string | null }
 const guestId = (vid: string) => `g:${crypto.createHash('sha256').update(vid).digest('hex').slice(0, 32)}`;
 const getPlayer = (id: string) => db().prepare('SELECT * FROM bs_players WHERE id = ?').get(id) as Player | undefined;
+
+/** A month's days, first to just past the last. */
+const span = (month: string) => [`${month}-01`, `${month}-32`] as const;
+/** A finished day, onto the games menu's scoreboard (accounts only, like every game there). */
+function toBoards(p: Player, day: string) {
+	const run = runOf(day, p.id);
+	if (!p.user_id || !run?.finished_at) return;
+	const month = day.slice(0, 7);
+	submitScore(p.user_id, 'brainstack', 1, run.total!, null, { month });
+	submitScore(p.user_id, 'brainstack', 2, p.streak, null, { month });
+	// Each category: the points made in it, adding up over the month (and for good).
+	const sums = db().prepare('SELECT x.family, SUM(x.score) ever, SUM(CASE WHEN x.day >= ? AND x.day < ? THEN x.score ELSE 0 END) month FROM bs_plays x JOIN bs_runs r ON r.day = x.day AND r.player = x.player WHERE x.player = ? AND r.finished_at IS NOT NULL AND x.family IS NOT NULL GROUP BY x.family').all(...span(month), p.id) as { family: Family; ever: number; month: number }[];
+	for (const s of sums) if (FAMILY_IDS.includes(s.family)) submitScore(p.user_id, 'brainstack', 3 + FAMILY_IDS.indexOf(s.family), s.month, null, { month, ever: s.ever });
+}
 
 /** `keep` false: only looking, so a new guest isn't saved yet (most visitors never play). */
 export function playerFor(user: { id: string } | null, vid: string, keep = true): Player {
@@ -38,6 +52,7 @@ export function playerFor(user: { id: string } | null, vid: string, keep = true)
 		// First time signed in: what this browser did as a guest becomes the account's.
 		if (guest) d.prepare('UPDATE bs_players SET id = ?, user_id = ? WHERE id = ?').run(id, user.id, guest.id);
 		else d.prepare('INSERT OR IGNORE INTO bs_players (id, user_id, created_at) VALUES (?, ?, ?)').run(id, user.id, Date.now());
+		toBoards(getPlayer(id)!, dayNow());
 		return getPlayer(id)!;
 	}
 	// Played today as a guest, then signed in: that's today's go (no second look at the answers).
@@ -50,6 +65,7 @@ export function playerFor(user: { id: string } | null, vid: string, keep = true)
 				d.prepare('UPDATE bs_plays SET player = ? WHERE day = ? AND player = ?').run(id, day, guest.id);
 				if (theirs.finished_at) keepStreak(getPlayer(id)!, day);
 			})();
+			toBoards(getPlayer(id)!, day);
 			return getPlayer(id)!;
 		}
 	}
@@ -81,20 +97,25 @@ export function standing(day: string, total: number, self: string): Standing {
 	const n = Math.max(1, c.n), above = c.above ?? 0, level = c.level ?? 0;
 	// The estimate fades out as real players come in.
 	const prior = PRIOR * Math.max(0, 1 - n / (ENOUGH * 4));
-	const topPct = Math.max(0.5, Math.min(100, (100 * (above + level / 2 + prior * (1 - below(total, MEAN, SPREAD)) + 0.5)) / (n + prior)));
+	// (Rounded before grading, so the grade always matches the figure shown.)
+	const topPct = Math.round(Math.max(0.5, Math.min(100, (100 * (above + level / 2 + prior * (1 - below(total, MEAN, SPREAD)) + 0.5)) / (n + prior))) * 10) / 10;
 	const totals = (db().prepare('SELECT total FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL LIMIT 4000').all(day) as { total: number }[]).map((x) => x.total);
 	const curve = Array.from({ length: 36 }, (_, k) => {
 		const x = (k + 0.5) * 20, g = (m: number, sd: number) => Math.exp(-((x - m) ** 2) / (2 * sd * sd)) / sd;
 		return prior * g(MEAN, SPREAD) + totals.reduce((a, t) => a + g(t, 34), 0);
 	});
 	const top = Math.max(...curve);
-	return { total, topPct: Math.round(topPct * 10) / 10, grade: gradeFor(topPct), rank: above + 1, players: n, estimated: n < ENOUGH, curve: curve.map((v) => Math.round((v / top) * 1000) / 1000) };
+	return { total, topPct, grade: gradeFor(topPct), rank: above + 1, players: n, estimated: n < ENOUGH, curve: curve.map((v) => Math.round((v / top) * 1000) / 1000) };
 }
-/** Share of players beaten in one round. */
-function beat(day: string, i: number, base: number, self: string): number {
-	const c = db().prepare('SELECT COUNT(*) n, SUM(base < ?) less, SUM(base = ?) level FROM bs_plays WHERE day = ? AND i = ? AND done_at IS NOT NULL AND player <> ?').get(base, base, day, i, self) as { n: number; less: number | null; level: number | null };
-	const guess = below(base + (base >= 100 ? 14 : 0), 56, 29);
-	return Math.round((100 * ((c.less ?? 0) + (c.level ?? 0) / 2 + PRIOR * guess)) / (c.n + PRIOR));
+/** How many of a round's players a score usually beats, before enough have played to say. Speed
+    counts, and a perfect round is rare: 97 in 100 fall short of one, and most of the rest are slower. */
+const usually = (base: number, speed: number) => (base >= 100 ? 0.97 + 0.0025 * Math.min(10, speed) : Math.min(0.96, below(base + speed, 59, 31)));
+/** Share of players beaten in one round (points and speed, cards aside), and whether nobody has done better. */
+function beat(day: string, i: number, base: number, speed: number, self: string): { beat: number; top: boolean } {
+	const v = base + speed;
+	const c = db().prepare('SELECT COUNT(*) n, SUM(base + speed < ?) less, SUM(base + speed = ?) level FROM bs_plays WHERE day = ? AND i = ? AND done_at IS NOT NULL AND player <> ?').get(v, v, day, i, self) as { n: number; less: number | null; level: number | null };
+	const less = c.less ?? 0, level = c.level ?? 0;
+	return { beat: Math.min(99, Math.round((100 * (less + level / 2 + PRIOR * usually(base, speed))) / (c.n + PRIOR))), top: base >= 80 && c.n > 0 && less + level === c.n };
 }
 
 // ── Streaks ──
@@ -183,6 +204,8 @@ function tidy() {
 	const day = dayNow();
 	if (closedFor === day) return;
 	closeOld(day);
+	// Rounds finished before categories were kept with them.
+	for (const x of db().prepare('SELECT day, player, i, quiet FROM bs_plays WHERE done_at IS NOT NULL AND family IS NULL LIMIT 2000').all() as { day: string; player: string; i: number; quiet: number }[]) db().prepare('UPDATE bs_plays SET family = ? WHERE day = ? AND player = ? AND i = ?').run(info(roundOf(x).id).family, x.day, x.player, x.i);
 	closedFor = day;
 }
 
@@ -215,7 +238,7 @@ function me(p: Player, day: string, today: string | null): Me {
 }
 function resultOf(id: RoundId, pl: Play, day: string, p: string): RoundResult {
 	const d = JSON.parse(pl.detail!) as Partial<RoundResult>;
-	const out: RoundResult = { i: pl.i, id, base: pl.base!, speed: pl.speed!, score: pl.score!, card: pl.card, you: d.you ?? '', best: d.best ?? '', note: d.note, reveal: d.reveal, beat: beat(day, pl.i, pl.base!, p) };
+	const out: RoundResult = { i: pl.i, id, base: pl.base!, speed: pl.speed!, score: pl.score!, card: pl.card, you: d.you ?? '', best: d.best ?? '', note: d.note, reveal: d.reveal, ...beat(day, pl.i, pl.base!, pl.speed ?? 0, p) };
 	if (info(id).ui === 'pin') {
 		const pins = db().prepare('SELECT lat, lon FROM bs_plays WHERE day = ? AND i = ? AND lat IS NOT NULL AND player <> ? ORDER BY done_at DESC LIMIT 200').all(day, pl.i, p) as { lat: number; lon: number }[];
 		out.crowd = { pins: pins.map((x) => [x.lat, x.lon]), total: pins.length };
@@ -297,8 +320,8 @@ function finishRound(p: Player, pl: Play, s: Scored, left: number): RoundResult 
 	const speed = s.noSpeed || s.base < 40 ? 0 : Math.round(s.base * 0.1 * left);
 	const worth = (pl.i === PER_DAY - 1 ? CAPSTONE_WORTH : 1) * (pl.card === 'double' ? 2 : 1);
 	d.transaction(() => {
-		d.prepare('UPDATE bs_plays SET done_at = ?, base = ?, speed = ?, score = ?, left_frac = ?, lat = ?, lon = ?, detail = ? WHERE day = ? AND player = ? AND i = ?').run(
-			Date.now(), s.base, speed, Math.round((s.base + speed) * worth), left, s.pin?.[0] ?? null, s.pin?.[1] ?? null, JSON.stringify({ you: s.you, best: s.best, note: s.note, reveal: s.reveal }), pl.day, p.id, pl.i
+		d.prepare('UPDATE bs_plays SET done_at = ?, base = ?, speed = ?, score = ?, left_frac = ?, lat = ?, lon = ?, detail = ?, family = ? WHERE day = ? AND player = ? AND i = ?').run(
+			Date.now(), s.base, speed, Math.round((s.base + speed) * worth), left, s.pin?.[0] ?? null, s.pin?.[1] ?? null, JSON.stringify({ you: s.you, best: s.best, note: s.note, reveal: s.reveal }), info(id).family, pl.day, p.id, pl.i
 		);
 		if (s.crowdKey) d.prepare('INSERT INTO bs_crowd (day, i, key, n) VALUES (?, ?, ?, 1) ON CONFLICT(day, i, key) DO UPDATE SET n = n + 1').run(pl.day, pl.i, s.crowdKey.slice(0, 40));
 		if (pl.card === 'pass') return;
@@ -386,6 +409,7 @@ function finishDay(p: Player, day: string): FinishInfo {
 			badges: (d.prepare('SELECT badge FROM bs_badges WHERE player = ? AND day = ?').all(p.id, day) as { badge: string }[]).map((x) => x.badge).filter((b) => b !== 'epic')
 		};
 	})();
+	toBoards(getPlayer(p.id)!, day);
 	return out;
 }
 
@@ -469,7 +493,18 @@ export function boards(p: Player) {
 				})
 				.sort((a, b) => b.total - a.total || b.streak! - a.streak!)
 				.map((r, k) => ({ ...r, rank: k + 1 }));
-	return { today: todayRows, players: playersToday(day), league, all, friends, code: p.user_id ? codeFor(p) : null, done };
+	// This month's best in each category, by points made in it (everyone gets the same rounds), and
+	// where you are. Level scores share a rank, and you come first among your equals.
+	const SUMS = `SELECT x.player, SUM(x.score) total, COUNT(*) days FROM bs_plays x JOIN bs_runs r ON r.day = x.day AND r.player = x.player JOIN bs_players p ON p.id = x.player
+		WHERE x.day >= ? AND x.day < ? AND x.family = ? AND r.finished_at IS NOT NULL AND p.user_id IS NOT NULL GROUP BY x.player`;
+	const month = span(day.slice(0, 7));
+	const families = FAMILY_IDS.map((f) => {
+		const top = d.prepare(`${SUMS} ORDER BY total DESC, x.player = ? DESC, x.player LIMIT 3`).all(...month, f, p.id) as { player: string; total: number; days: number }[];
+		const mineHere = p.user_id && !top.some((r) => r.player === p.id) ? (d.prepare(`SELECT total FROM (${SUMS}) WHERE player = ?`).get(...month, f, p.id) as { total: number } | undefined) : undefined;
+		const rank = mineHere ? 1 + (d.prepare(`SELECT COUNT(*) n FROM (${SUMS}) WHERE total > ?`).get(...month, f, mineHere.total) as { n: number }).n : 0;
+		return { family: f, rows: top.map((r): Row => ({ name: who(r.player), you: r.player === p.id, rank: 1 + top.findIndex((x) => x.total === r.total), total: r.total })), you: mineHere ? { rank, total: mineHere.total } : null };
+	});
+	return { today: todayRows, players: playersToday(day), league, all, friends, families, code: p.user_id ? codeFor(p) : null, done };
 }
 function codeFor(p: Player): string {
 	if (p.code) return p.code;
@@ -530,7 +565,13 @@ export function mayPic(p: Player, id: string): boolean {
 // ── Trying out any round (while developing only) ──
 export const bench = {
 	start(id: RoundId, seed: string): StartedRound {
-		const r = sample(id, seed), now = Date.now();
+		let r: DayRound;
+		try {
+			r = sample(id, seed);
+		} catch (err) {
+			throw new Refused(err instanceof Error ? err.message : 'That round isn’t ready.');
+		}
+		const now = Date.now();
 		return { i: 0, id, endsAt: now + INTRO + info(id).seconds * 1000, now, seconds: info(id).seconds, puzzle: r.pub, card: null };
 	},
 	hint(id: RoundId, seed: string): string {
@@ -552,6 +593,6 @@ export const bench = {
 		const steps = m.step ? bench.steps(id, seed, Array.isArray(value) ? value : []) : undefined;
 		const s = m.score(r.secret, value, { left, crowd: { total: 0, count: () => 0 }, pub: r.pub, steps });
 		const speed = s.noSpeed || s.base < 40 ? 0 : Math.round(s.base * 0.1 * left);
-		return { i: 0, id, base: s.base, speed, score: s.base + speed, card: null, you: s.you, best: s.best, note: s.note, reveal: s.reveal, beat: Math.round(100 * below(s.base, 56, 29)), crowd: info(id).ui === 'pin' ? { pins: [], total: 0 } : undefined };
+		return { i: 0, id, base: s.base, speed, score: s.base + speed, card: null, you: s.you, best: s.best, note: s.note, reveal: s.reveal, beat: Math.min(99, Math.round(100 * usually(s.base, speed))), crowd: info(id).ui === 'pin' ? { pins: [], total: 0 } : undefined };
 	}
 };

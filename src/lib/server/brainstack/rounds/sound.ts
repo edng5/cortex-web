@@ -3,7 +3,7 @@
 import type { Note } from '$lib/games/brainstack/types';
 import { TUNES } from '../data/quiz';
 import SOUNDS from '../data/sounds.json';
-import { type Ask, type Makers, type SeriesSecret, askAll, clamp, hash, lastTwo, list, num, outOfFour, outOfTwo, scoreSeries, unused } from '../kit';
+import { type Ask, type Makers, type SeriesSecret, askAll, clamp, hash, lastTwo, list, num, outOfFour, outOfTwo, scoreSeries, shipped, unused } from '../kit';
 import { midi } from './speed';
 
 interface Clip { id: string; kind: string; name: string; secs: number }
@@ -61,7 +61,7 @@ export const sound: Makers = {
 		hint: (s: { seq: number[] }) => `The last two pads are ${s.seq[6] + 1} and ${s.seq[7] + 1}, counting from the left.`
 	},
 	soundid: {
-		ready: () => CLIPS.length >= 25,
+		ready: () => CLIPS.length >= 25 && shipped('sounds'),
 		make(r, used) {
 			const asks = unused(r, CLIPS, (c) => c.id, used, 5).map((c): Ask => {
 				const same = CLIPS.filter((x) => x.kind === c.kind && x.id !== c.id && !alike(x.name, c.name)).map((x) => x.name);

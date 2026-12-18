@@ -3,13 +3,13 @@
 	import { onMount } from 'svelte';
 	import Icon from './Icon.svelte';
 	import { ApiError, clock, get, post } from './api';
-	import { LEAGUES, type Today } from './types';
+	import { FAMILIES, type Family, LEAGUES, type Today } from './types';
 
 	let { t, sfx }: { t: Today; sfx: (n: string) => void } = $props();
 	interface Row { name: string; you: boolean; rank: number; total: number; grade?: string; card?: boolean; days?: number; move?: 'up' | 'down' | null; hidden?: boolean; streak?: number }
-	interface Boards { today: Row[]; players: number; league: { name: string; tier: number; up: number; down: number; endsAt: number; rows: Row[] } | null; all: Row[]; friends: Row[]; code: string | null; done: boolean }
+	interface Boards { today: Row[]; players: number; league: { name: string; tier: number; up: number; down: number; endsAt: number; rows: Row[] } | null; all: Row[]; friends: Row[]; families: { family: Family; rows: Row[]; you: { rank: number; total: number } | null }[]; code: string | null; done: boolean }
 	let b = $state<Boards | null>(null);
-	let tab = $state<'today' | 'league' | 'friends' | 'all'>('today');
+	let tab = $state<'today' | 'best' | 'league' | 'friends' | 'all'>('today');
 	let problem = $state('');
 	let code = $state('');
 	let note = $state('');
@@ -33,7 +33,7 @@
 			note = err instanceof ApiError ? err.message : 'That didn’t work.';
 		}
 	}
-	const TABS = [['today', 'Today'], ['league', 'League'], ['friends', 'Friends'], ['all', 'All time']] as const;
+	const TABS = [['today', 'Today'], ['best', 'Category'], ['league', 'League'], ['friends', 'Friends'], ['all', 'All time']] as const;
 	const rows = $derived(!b ? [] : tab === 'today' ? b.today : tab === 'league' ? (b.league?.rows ?? []) : tab === 'friends' ? b.friends : b.all);
 	const GEM = ['#9a9ea8', '#7f93b0', '#f1f2f5', '#ffb3d9', '#ffbe2e', '#37d688', '#8ce4ff', '#b5f0ff'];
 </script>
@@ -50,7 +50,20 @@
 					<p class="small">{b.league.up ? `The top ${b.league.up} move up. ` : ''}{b.league.down ? `The bottom ${b.league.down} move down. ` : ''}Ends in {clock(b.league.endsAt - Date.now())}.</p>
 				</div>
 			{/if}
-			{#if rows.length}
+			{#if tab === 'best'}
+				<p class="soft small">Points made in each category this month.</p>
+				{#each b.families as f (f.family)}
+					<section class="cat" style="--c: var(--{f.family})">
+						<h3><Icon name={f.family} size={18} /> {FAMILIES[f.family].name}</h3>
+						{#if f.rows.length}
+							<ol class="rows">
+								{#each f.rows as r, k (k)}<li class:you={r.you} class="r{r.rank}"><span class="rank num">{r.rank}</span><span class="who">{r.name}{#if r.you} (you){/if}</span><b class="num">{r.total.toLocaleString('en-US')}</b></li>{/each}
+							</ol>
+						{:else}<p class="soft small">Nobody yet. {t.me.signedIn ? 'Finish a stack to take the lead.' : 'Log in to the site and finish a stack to take the lead.'}</p>{/if}
+						{#if f.you}<p class="soft small">You’re number {f.you.rank.toLocaleString('en-US')} with {f.you.total.toLocaleString('en-US')}.</p>{/if}
+					</section>
+				{/each}
+			{:else if rows.length}
 				<ol class="rows">
 					{#each rows as r, i (i)}
 						{#if tab === 'league' && b.league && i && r.move !== rows[i - 1].move && (r.move === 'down' || rows[i - 1].move === 'up')}<li class="cut" aria-hidden="true"></li>{/if}
@@ -87,9 +100,18 @@
 </div>
 
 <style>
-	.tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; border-radius: 16px; background: var(--panel); }
-	.tabs button { height: 42px; border: 0; border-radius: 12px; background: none; color: var(--soft); font-size: 15px; font-weight: 650; }
+	.tabs { display: grid; grid-template-columns: repeat(5, auto); gap: 2px; padding: 4px; border-radius: 16px; background: var(--panel); }
+	.tabs button { height: 42px; border: 0; border-radius: 12px; background: none; color: var(--soft); padding: 0 4px; font-size: 14px; font-weight: 650; white-space: nowrap; }
 	.tabs .on { background: var(--knowledge); color: var(--dark); }
+	.cat { padding: 12px; border-radius: 20px; background: var(--panel); }
+	.cat h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 16px; color: var(--c); }
+	.cat .rows li { min-height: 42px; padding-block: 4px; background: var(--panel-2); }
+	.cat .rows .you { background: var(--c); }
+	.cat .rank { height: 30px; background: var(--quiet); }
+	.cat .r1 .rank { background: #ffd23e; }
+	.cat .r2 .rank { background: #d9def0; }
+	.cat .r3 .rank { background: #f3a66b; }
+	.cat > p { padding: 6px 4px 0; }
 	.league { padding: 18px; border-radius: 22px; background: var(--panel); text-align: center; }
 	.gems { display: flex; justify-content: center; align-items: center; gap: 8px; height: 34px; margin-bottom: 8px; }
 	.gems i { width: 13px; height: 13px; border-radius: 4px; transform: rotate(45deg); opacity: 0.35; }

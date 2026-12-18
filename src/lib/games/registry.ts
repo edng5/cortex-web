@@ -51,8 +51,6 @@ export interface GameSpec {
 	row?: 1 | 2;
 	/** Not on the games menu (still opens from its own link, or from elsewhere). */
 	hidden?: boolean;
-	/** Announced but not out yet: on the menu as "Coming soon". It only opens on a development server. */
-	soon?: boolean;
 	/** Where the game keeps its progress in localStorage (synced to the player's account). */
 	saveKey: string;
 	/** A component game held upright like a phone: on desktop it keeps w : h instead of filling the window. */
@@ -411,14 +409,14 @@ export const GAMES: GameSpec[] = [
 		tagline: 'Daily puzzles',
 		accent: '#ffbe2e',
 		row: 2,
-		soon: true,
 		w: 440,
 		h: 880,
 		upright: true,
 		tickMs: 1000,
 		help: [],
 		touch: { buttons: [] },
-		boards: {},
+		// (3 on: the categories, in the order of FAMILY_IDS in brainstack/types.ts.)
+		boards: { 1: 'Best day', 2: 'Best streak', 3: 'Knowledge', 4: 'Logic', 5: 'Cognition', 6: 'Visual', 7: 'Speed', 8: 'Auditory' },
 		ui: async () => (await import('./brainstack/Brainstack.svelte')).default
 	}
 ];
