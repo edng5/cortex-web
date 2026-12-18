@@ -1,0 +1,712 @@
+[
+	{
+		"id": "sb86d71ed0b",
+		"kind": "animal",
+		"name": "Cow",
+		"secs": 3.8,
+		"by": "MichaeltheFox8621",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Single_Cow_Moo.ogg",
+		"title": "File:Single Cow Moo.ogg"
+	},
+	{
+		"id": "s22a5484603",
+		"kind": "animal",
+		"name": "Sheep",
+		"secs": 7,
+		"by": "earthcalling",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Sheep_bleating.ogg",
+		"title": "File:Sheep bleating.ogg"
+	},
+	{
+		"id": "s9e8497d46b",
+		"kind": "animal",
+		"name": "Dog",
+		"secs": 4,
+		"by": "Amada44",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Barking_of_a_dog_2.ogg",
+		"title": "File:Barking of a dog 2.ogg"
+	},
+	{
+		"id": "sd8dc9e660c",
+		"kind": "animal",
+		"name": "Cat",
+		"secs": 7,
+		"by": "Heismark",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Meow_of_a_pleading_cat.oga",
+		"title": "File:Meow of a pleading cat.oga"
+	},
+	{
+		"id": "sec2dbd2950",
+		"kind": "animal",
+		"name": "Elephant",
+		"secs": 1.5,
+		"by": "தகவலுழவன்",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Elephant_voice_-_trumpeting.ogg",
+		"title": "File:Elephant voice - trumpeting.ogg"
+	},
+	{
+		"id": "sbb6042c664",
+		"kind": "animal",
+		"name": "Frog",
+		"secs": 4.4,
+		"by": "MichaeltheFox8621",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Single_Frog_Croak.oga",
+		"title": "File:Single Frog Croak.oga"
+	},
+	{
+		"id": "s67d9391cdc",
+		"kind": "animal",
+		"name": "Goat",
+		"secs": 7,
+		"by": "stephan",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Herd_of_goats_bleating.ogg",
+		"title": "File:Herd of goats bleating.ogg"
+	},
+	{
+		"id": "sa51175ff15",
+		"kind": "animal",
+		"name": "Peacock",
+		"secs": 7,
+		"by": "SanoAK: Alexander Kürthy",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:DM550170_Pavo_cristatus_call_in_farm_Slovakia.oga",
+		"title": "File:DM550170 Pavo cristatus call in farm Slovakia.oga"
+	},
+	{
+		"id": "sa7bdf694a4",
+		"kind": "animal",
+		"name": "Loon",
+		"secs": 7,
+		"by": "Darwin Long, Peter Otto",
+		"lic": "CC BY-SA 2.5",
+		"page": "https://commons.wikimedia.org/wiki/File:Common_loon_yodels.ogg",
+		"title": "File:Common loon yodels.ogg"
+	},
+	{
+		"id": "s5728cfff7c",
+		"kind": "animal",
+		"name": "Kookaburra",
+		"secs": 7,
+		"by": "Powys, V.",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Dacelo_novaeguineae_ANWC_X00520.opus",
+		"title": "File:Dacelo novaeguineae ANWC X00520.opus"
+	},
+	{
+		"id": "sff0a2df0d2",
+		"kind": "thing",
+		"name": "Alarm clock",
+		"secs": 7,
+		"by": "Mathieu Kappler",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Alarm_clock_-_01.ogg",
+		"title": "File:Alarm clock - 01.ogg"
+	},
+	{
+		"id": "s154e331690",
+		"kind": "thing",
+		"name": "Helicopter",
+		"secs": 7,
+		"by": "ezwa",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Helicopter_over_a_lake.ogg",
+		"title": "File:Helicopter over a lake.ogg"
+	},
+	{
+		"id": "sba935e70f5",
+		"kind": "thing",
+		"name": "Fireworks",
+		"secs": 7,
+		"by": "stephan",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Fireworks_piece.ogg",
+		"title": "File:Fireworks piece.ogg"
+	},
+	{
+		"id": "s47b8ebac6b",
+		"kind": "thing",
+		"name": "Applause",
+		"secs": 7,
+		"by": "Starlite",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Clapping_hurray_(cropped).oga",
+		"title": "File:Clapping hurray (cropped).oga"
+	},
+	{
+		"id": "s627751a083",
+		"kind": "thing",
+		"name": "Heartbeat",
+		"secs": 7,
+		"by": "EmilyHopeS",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Laura%27s_heartbeat_after_exercise.wav",
+		"title": "File:Laura's heartbeat after exercise.wav"
+	},
+	{
+		"id": "s20e1ec0ab9",
+		"kind": "thing",
+		"name": "Hammer",
+		"secs": 7,
+		"by": "Work With Sounds / Technical Museum of Slovenia",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:WWS_Shoemakerhammeringwoodennails.ogg",
+		"title": "File:WWS Shoemakerhammeringwoodennails.ogg"
+	},
+	{
+		"id": "s6bec461928",
+		"kind": "instrument",
+		"name": "Violin",
+		"secs": 7,
+		"by": "Myself",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Violin_chords.ogg",
+		"title": "File:Violin chords.ogg"
+	},
+	{
+		"id": "s301f0583ab",
+		"kind": "instrument",
+		"name": "Flute",
+		"secs": 7,
+		"by": "Scott Goff (flute)",
+		"lic": "CC BY-SA 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Bach_-_Partita_For_Solo_Flute_-_Modern_Flute_-_4._Bouree.ogg",
+		"title": "File:Bach - Partita For Solo Flute - Modern Flute - 4. Bouree.ogg"
+	},
+	{
+		"id": "s5e16919241",
+		"kind": "instrument",
+		"name": "Electric guitar",
+		"secs": 7,
+		"by": "No machine-readable author provided. Deltabeignet assumed (based on co",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Guitar_with_fuzz.ogg",
+		"title": "File:Guitar with fuzz.ogg"
+	},
+	{
+		"id": "seb6d6bdbeb",
+		"kind": "animal",
+		"name": "Wolf",
+		"secs": 7,
+		"by": "",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg",
+		"title": "File:Wolf howls.ogg"
+	},
+	{
+		"id": "se4e44e65d3",
+		"kind": "animal",
+		"name": "Woodpecker",
+		"secs": 5.7,
+		"by": "T.Voekler",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Great_Spotted_Woodpecker_drum.ogg",
+		"title": "File:Great Spotted Woodpecker drum.ogg"
+	},
+	{
+		"id": "s1e3bc88356",
+		"kind": "animal",
+		"name": "Donkey",
+		"secs": 7,
+		"by": "felix-blume",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:157763_felix-blume_a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav",
+		"title": "File:157763 felix-blume a-donkey-is-braying-in-his-enclosure-in-south-of-france.wav"
+	},
+	{
+		"id": "s21667c4e85",
+		"kind": "animal",
+		"name": "Humpback whale",
+		"secs": 7,
+		"by": "Stimpert A, Peavey L, Friedlaender A, Nowacek D",
+		"lic": "CC BY 2.5",
+		"page": "https://commons.wikimedia.org/wiki/File:Humpback-Whale-Song-and-Foraging-Behavior-on-an-Antarctic-Feeding-Ground-pone.0051214.s001.oga",
+		"title": "File:Humpback-Whale-Song-and-Foraging-Behavior-on-an-Antarctic-Feeding-Ground-pone.0051214.s001.oga"
+	},
+	{
+		"id": "sfa548cdae0",
+		"kind": "animal",
+		"name": "Bee",
+		"secs": 7,
+		"by": "Free Sounds Library User Spanac",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Bee_buzzing_sound_(animal_noises).opus",
+		"title": "File:Bee buzzing sound (animal noises).opus"
+	},
+	{
+		"id": "s1d3eeec091",
+		"kind": "thing",
+		"name": "Steam whistle",
+		"secs": 7,
+		"by": "Work With Sounds / Konrad Gutkowski",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:WWS_SteamWhistle.ogg",
+		"title": "File:WWS SteamWhistle.ogg"
+	},
+	{
+		"id": "s4cc92a8bc0",
+		"kind": "thing",
+		"name": "Church bells",
+		"secs": 7,
+		"by": "Adrian Tync",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Jesen%C3%ADk_Assumption_church_ringing_2021.wav",
+		"title": "File:Jeseník Assumption church ringing 2021.wav"
+	},
+	{
+		"id": "scadcb8ae67",
+		"kind": "thing",
+		"name": "Thunder",
+		"secs": 7,
+		"by": "",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Thunder_Small_Rumble-Car-Large_Crack-Rain.flac",
+		"title": "File:Thunder Small Rumble-Car-Large Crack-Rain.flac"
+	},
+	{
+		"id": "s691433f03f",
+		"kind": "thing",
+		"name": "Ticking clock",
+		"secs": 7,
+		"by": "natalie",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Clock_ticking.ogg",
+		"title": "File:Clock ticking.ogg"
+	},
+	{
+		"id": "s77d4062a3c",
+		"kind": "thing",
+		"name": "Car horn",
+		"secs": 3.6,
+		"by": "15HPanska_Ruttner_Jan",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Car_Horn.wav",
+		"title": "File:Car Horn.wav"
+	},
+	{
+		"id": "scf12d57f30",
+		"kind": "thing",
+		"name": "Ambulance siren",
+		"secs": 5.9,
+		"by": "Demircimehmed",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Ambulance_Sounds2.wav",
+		"title": "File:Ambulance Sounds2.wav"
+	},
+	{
+		"id": "sfffe01518c",
+		"kind": "thing",
+		"name": "Motorcycle",
+		"secs": 7,
+		"by": "Work With Sounds / Technical Museum of Slovenia",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:WWS_MotorcycleTOMOSD7.ogg",
+		"title": "File:WWS MotorcycleTOMOSD7.ogg"
+	},
+	{
+		"id": "sedd39d9103",
+		"kind": "thing",
+		"name": "Chainsaw",
+		"secs": 7,
+		"by": "ezwa",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Chainsaw_10.ogg",
+		"title": "File:Chainsaw 10.ogg"
+	},
+	{
+		"id": "sdd80c0e8ad",
+		"kind": "thing",
+		"name": "Dial-up modem",
+		"secs": 7,
+		"by": "PDSounds: http://www.pdsounds.org/sounds/dial_up_connection",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Dial_up_connection_(short).oga",
+		"title": "File:Dial up connection (short).oga"
+	},
+	{
+		"id": "s495c30ff1d",
+		"kind": "thing",
+		"name": "Camera shutter",
+		"secs": 3.9,
+		"by": "Francois C",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Canon_T50_shutter_noise.ogg",
+		"title": "File:Canon T50 shutter noise.ogg"
+	},
+	{
+		"id": "s9509b1e390",
+		"kind": "thing",
+		"name": "Ocean waves",
+		"secs": 7,
+		"by": "Ganesh Mohan T",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Sea_waves.wav",
+		"title": "File:Sea waves.wav"
+	},
+	{
+		"id": "se71464d825",
+		"kind": "thing",
+		"name": "Doorbell",
+		"secs": 4.4,
+		"by": "",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Doorbell-old-tring.ogg",
+		"title": "File:Doorbell-old-tring.ogg"
+	},
+	{
+		"id": "s1f02077782",
+		"kind": "thing",
+		"name": "Toilet flush",
+		"secs": 7,
+		"by": "DrTrumpet",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Toilet_flush.wav",
+		"title": "File:Toilet flush.wav"
+	},
+	{
+		"id": "s6d6855e3ce",
+		"kind": "thing",
+		"name": "Sneeze",
+		"secs": 2.6,
+		"by": "Nikolay Komarov",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Double_sneeze_(man).ogg",
+		"title": "File:Double sneeze (man).ogg"
+	},
+	{
+		"id": "sb0b8df7dcb",
+		"kind": "thing",
+		"name": "Sewing machine",
+		"secs": 7,
+		"by": "Work With Sounds / Werstas",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:WWS_SewingMachine.ogg",
+		"title": "File:WWS SewingMachine.ogg"
+	},
+	{
+		"id": "s509b3f27eb",
+		"kind": "thing",
+		"name": "Lawn mower",
+		"secs": 7,
+		"by": "Work With Sounds / Werstas",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:WWS_Lawnmower.ogg",
+		"title": "File:WWS Lawnmower.ogg"
+	},
+	{
+		"id": "s687a434165",
+		"kind": "thing",
+		"name": "Coffee machine",
+		"secs": 7,
+		"by": "hugh",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Espresso_machine.ogg",
+		"title": "File:Espresso machine.ogg"
+	},
+	{
+		"id": "sa2a636fe81",
+		"kind": "instrument",
+		"name": "Cello",
+		"secs": 7,
+		"by": "Antonín Dvořák",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Dvorak_American_Quartet_1st_Movement_Seraphina_Cello_recap.ogg",
+		"title": "File:Dvorak American Quartet 1st Movement Seraphina Cello recap.ogg"
+	},
+	{
+		"id": "s25c384490f",
+		"kind": "instrument",
+		"name": "Trumpet",
+		"secs": 7,
+		"by": "Geo Lightspeed7",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Harry_Gozzard_trumpet_solo_in_Donahue_band.ogg",
+		"title": "File:Harry Gozzard trumpet solo in Donahue band.ogg"
+	},
+	{
+		"id": "s83a7183553",
+		"kind": "instrument",
+		"name": "Accordion",
+		"secs": 7,
+		"by": "No machine-readable author provided. Clngre~commonswiki assumed (based",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Accordion_chords-01.ogg",
+		"title": "File:Accordion chords-01.ogg"
+	},
+	{
+		"id": "sfac0f94e46",
+		"kind": "instrument",
+		"name": "Bagpipes",
+		"secs": 7,
+		"by": "Cseremisz Elian",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Mari_Bagpipe_-_Erik_Juzykain.wav",
+		"title": "File:Mari Bagpipe - Erik Juzykain.wav"
+	},
+	{
+		"id": "s1a056f1b07",
+		"kind": "instrument",
+		"name": "Harmonica",
+		"secs": 4.8,
+		"by": "mastermesh",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Harmonica_playing.ogg",
+		"title": "File:Harmonica playing.ogg"
+	},
+	{
+		"id": "s7ee072083b",
+		"kind": "instrument",
+		"name": "Didgeridoo",
+		"secs": 7,
+		"by": "Cassa342",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Didgeridoo_sound.ogg",
+		"title": "File:Didgeridoo sound.ogg"
+	},
+	{
+		"id": "s27f25a6431",
+		"kind": "instrument",
+		"name": "Xylophone",
+		"secs": 4.5,
+		"by": "spazzo_1493",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Xylophone_jingle.wav",
+		"title": "File:Xylophone jingle.wav"
+	},
+	{
+		"id": "s4ffd60cdf1",
+		"kind": "instrument",
+		"name": "Theremin",
+		"secs": 6,
+		"by": "Effebit",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Theremin_puccini_high.ogg",
+		"title": "File:Theremin puccini high.ogg"
+	},
+	{
+		"id": "s30580aadbd",
+		"kind": "instrument",
+		"name": "Piano",
+		"secs": 7,
+		"by": "pianist: anonymous recording: Dieter Leckschat",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Short_jazz_improvisation_for_solo_piano.wav",
+		"title": "File:Short jazz improvisation for solo piano.wav"
+	},
+	{
+		"id": "s528568da22",
+		"kind": "instrument",
+		"name": "Ukulele",
+		"secs": 7,
+		"by": "Washing Machine",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:C_Major_Scale_Ukulele.ogg",
+		"title": "File:C Major Scale Ukulele.ogg"
+	},
+	{
+		"id": "s6979b9a184",
+		"kind": "instrument",
+		"name": "French horn",
+		"secs": 5.6,
+		"by": "AdamYawe",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Pararira_v1_-_Horn_2_No_Mute_(G).wav",
+		"title": "File:Pararira v1 - Horn 2 No Mute (G).wav"
+	},
+	{
+		"id": "s347d4709f7",
+		"kind": "instrument",
+		"name": "Kalimba",
+		"secs": 7,
+		"by": "Luis Alvaz",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Kalimba_de_coco_(notas_sueltas)_03.wav",
+		"title": "File:Kalimba de coco (notas sueltas) 03.wav"
+	},
+	{
+		"id": "sba927f75cb",
+		"kind": "instrument",
+		"name": "Kazoo",
+		"secs": 4.1,
+		"by": "NoiseCollector",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:NoiseCollector_KazooA.wav",
+		"title": "File:NoiseCollector KazooA.wav"
+	},
+	{
+		"id": "s92cf8b1cfc",
+		"kind": "instrument",
+		"name": "Gong",
+		"secs": 5.6,
+		"by": "PDSounds description: http://www.pdsounds.org/sounds/gong_or_bell_vibr",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Gong_or_bell_vibrant_(short).ogg",
+		"title": "File:Gong or bell vibrant (short).ogg"
+	},
+	{
+		"id": "s5c7b49b9d9",
+		"kind": "instrument",
+		"name": "Music box",
+		"secs": 6.6,
+		"by": "Luisalvaz",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Music_box_notes_4.ogg",
+		"title": "File:Music box notes 4.ogg"
+	},
+	{
+		"id": "sefcf18f782",
+		"kind": "animal",
+		"name": "Rooster",
+		"secs": 3.9,
+		"by": "Filo gèn'",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Rooster_crowing.ogg",
+		"title": "File:Rooster crowing.ogg"
+	},
+	{
+		"id": "saca6746a89",
+		"kind": "animal",
+		"name": "Horse",
+		"secs": 2.3,
+		"by": "Hü .",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Wiehern.ogg",
+		"title": "File:Wiehern.ogg"
+	},
+	{
+		"id": "s348bacfde4",
+		"kind": "animal",
+		"name": "Owl",
+		"secs": 7,
+		"by": "W.carter",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Tawny_owl_calling_at_night_in_Tuntorp,_Brastad,_Sweden.ogg",
+		"title": "File:Tawny owl calling at night in Tuntorp, Brastad, Sweden.ogg"
+	},
+	{
+		"id": "sb3367492a3",
+		"kind": "animal",
+		"name": "Turkey",
+		"secs": 7,
+		"by": "Jonathon Jongsma",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Meleagris_gallopavo_-_Wild_Turkey_XC134155.ogg",
+		"title": "File:Meleagris gallopavo - Wild Turkey XC134155.ogg"
+	},
+	{
+		"id": "sf8531c81c6",
+		"kind": "animal",
+		"name": "Seagull",
+		"secs": 7,
+		"by": "",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Herring_Gull_(Larus_argentatus)_(W1CDR0001420_BD12).ogg",
+		"title": "File:Herring Gull (Larus argentatus) (W1CDR0001420 BD12).ogg"
+	},
+	{
+		"id": "se53337930d",
+		"kind": "animal",
+		"name": "Cuckoo",
+		"secs": 7,
+		"by": "",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Common_Cuckoo_(Cuculus_canorus)_(W1CDR0001463_BD1).ogg",
+		"title": "File:Common Cuckoo (Cuculus canorus) (W1CDR0001463 BD1).ogg"
+	},
+	{
+		"id": "s9d64254f8d",
+		"kind": "animal",
+		"name": "Cricket",
+		"secs": 2.6,
+		"by": "de:Benutzer:Morray",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Acheta-domesticus-Stridulation.ogg",
+		"title": "File:Acheta-domesticus-Stridulation.ogg"
+	},
+	{
+		"id": "sb76c46040a",
+		"kind": "animal",
+		"name": "Nightingale",
+		"secs": 7,
+		"by": "Helical gear",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Nightingale_(Luscinia_megarhynchos).ogg",
+		"title": "File:Nightingale (Luscinia megarhynchos).ogg"
+	},
+	{
+		"id": "sd20a9b5972",
+		"kind": "animal",
+		"name": "Dove",
+		"secs": 7,
+		"by": "mary905",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Dove_cooing.ogg",
+		"title": "File:Dove cooing.ogg"
+	},
+	{
+		"id": "s49d86d790b",
+		"kind": "thing",
+		"name": "Telephone",
+		"secs": 7,
+		"by": "CianMcCann",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Model_500_Telephone_British_ring.ogg",
+		"title": "File:Model 500 Telephone British ring.ogg"
+	},
+	{
+		"id": "sdce229c696",
+		"kind": "thing",
+		"name": "Rain",
+		"secs": 7,
+		"by": "valvalion",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Falling_Rain_SFX_1_2016-11-19.oga",
+		"title": "File:Falling Rain SFX 1 2016-11-19.oga"
+	},
+	{
+		"id": "s0c117278bc",
+		"kind": "thing",
+		"name": "Foghorn",
+		"secs": 7,
+		"by": "Tvabutzku1234",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Fog_signal_Bremerhaven.ogg",
+		"title": "File:Fog signal Bremerhaven.ogg"
+	},
+	{
+		"id": "s60378628d1",
+		"kind": "thing",
+		"name": "Steam engine",
+		"secs": 3.4,
+		"by": "Alex Alex Lep",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Parovoz_sound.ogg",
+		"title": "File:Parovoz sound.ogg"
+	},
+	{
+		"id": "sdbcabc283b",
+		"kind": "instrument",
+		"name": "Sitar",
+		"secs": 7,
+		"by": "Tito Dutta",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Sitar_sample_yaman.ogg",
+		"title": "File:Sitar sample yaman.ogg"
+	},
+	{
+		"id": "s081bfa9495",
+		"kind": "instrument",
+		"name": "Harpsichord",
+		"secs": 7,
+		"by": "Richard D Siegel",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Froberger_Tombeau_de_Monsieur_de_Blancheroche.ogg",
+		"title": "File:Froberger Tombeau de Monsieur de Blancheroche.ogg"
+	}
+]

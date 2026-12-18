@@ -3,7 +3,7 @@
 import type { Component } from 'svelte';
 import type { ArcadeGame } from './common';
 
-export type GameId = 'topgun' | 'fishy' | 'spaceinvaders' | 'frogger' | 'pong' | 'ispy' | 'blockdrop' | 'ifish' | 'chess' | 'fourrow' | 'checkup' | 'karaoke' | 'foosball';
+export type GameId = 'topgun' | 'fishy' | 'spaceinvaders' | 'frogger' | 'pong' | 'ispy' | 'blockdrop' | 'ifish' | 'chess' | 'fourrow' | 'checkup' | 'karaoke' | 'foosball' | 'brainstack';
 
 /** What a component game (spec.ui) is given. */
 export interface GameUiProps {
@@ -51,8 +51,12 @@ export interface GameSpec {
 	row?: 1 | 2;
 	/** Not on the games menu (still opens from its own link, or from elsewhere). */
 	hidden?: boolean;
+	/** Announced but not out yet: on the menu as "Coming soon". It only opens on a development server. */
+	soon?: boolean;
 	/** Where the game keeps its progress in localStorage (synced to the player's account). */
 	saveKey: string;
+	/** A component game held upright like a phone: on desktop it keeps w : h instead of filling the window. */
+	upright?: boolean;
 	/** Canvas size (the Java window's drawing area). */
 	w: number;
 	h: number;
@@ -396,6 +400,26 @@ export const GAMES: GameSpec[] = [
 		touch: { buttons: [] },
 		boards: {},
 		ui: async () => (await import('./karaoke/Karaoke.svelte')).default
+	},
+	{
+		id: 'brainstack',
+		saveKey: 'brainstack-save',
+		title: 'Brainstack',
+		blurb: 'Six quick puzzles a day, the same for the whole world. Build your stack, keep your streak and see where you land on the curve.',
+		icon: '/games/icons/brainstack.png',
+		preview: '/games/previews/brainstack.jpg',
+		tagline: 'Daily puzzles',
+		accent: '#ffbe2e',
+		row: 2,
+		soon: true,
+		w: 440,
+		h: 880,
+		upright: true,
+		tickMs: 1000,
+		help: [],
+		touch: { buttons: [] },
+		boards: {},
+		ui: async () => (await import('./brainstack/Brainstack.svelte')).default
 	}
 ];
 

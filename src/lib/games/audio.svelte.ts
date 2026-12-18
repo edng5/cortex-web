@@ -335,6 +335,43 @@ const TRACKS: Record<string, Track> = {
 			{ voice: 'bell', level: 0.018, notes: '. . . . . . . . . . . . . . . . . . . . . . A5 . ' }
 		]
 	},
+	// Brainstack: a quiz show in an arcade. A strolling bass, a marimba that thinks out loud, a clock
+	// ticking on the off beats, then a cheeky answer from the chip lead.
+	'brainstack-menu': {
+		bpm: 132,
+		gain: 0.62,
+		parts: [
+			{
+				voice: 'pluck',
+				level: 0.075,
+				notes:
+					'E5 . G5 . A5 G5 E5 . C#5 . E5 . G5 . E5 . F5 . D5 F5 A5 . F5 . D5 . B4 D5 F5 . . . ' +
+					'E5 . G5 . C6 . G5 E5 F5 . A5 . F#5 . A5 . G5 F5 E5 D5 B4 . D5 . C5 . . C5 . . G4 . ' +
+					'. . . . A4 . . . . . . . G4 . . . . . . . F4 . . . . . . . E4 . . . ' +
+					'A5 . E5 . C5 . E5 . F#5 . D5 . A4 . D5 . G5 . F5 . D5 . B4 . D5 D5 . D5 . . . . '
+			},
+			{
+				voice: 'square',
+				level: 0.022,
+				notes:
+					'. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ' +
+					'. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ' +
+					'A4 C5 E5 - D5 C5 - E5 G4 B4 D5 - B4 - G4 - A4 C5 F5 - E5 C5 - A4 G4 C5 E5 - G5 - - . ' +
+					'. . . . . . . . . . . . . . . . . . . . . . . . B5 B5 . B5 . . . . '
+			},
+			{
+				voice: 'triangle',
+				level: 0.1,
+				notes:
+					'C2 . E2 . G2 . A2 . A2 . G2 . E2 . C#2 . D2 . F2 . A2 . F2 . G2 . F2 . D2 . B1 . ' +
+					'C2 . E2 . G2 . E2 . F2 . A2 . F#2 . A2 . G2 . F2 . E2 . D2 . C2 . G2 . C2 . . . ' +
+					'A1 . C2 . E2 . C2 . E2 . D2 . B1 . G1 . F1 . A1 . C2 . A1 . C2 . G1 . C2 . E2 . ' +
+					'A1 . E2 . A2 . E2 . D2 . F#2 . A2 . D2 . G1 . B1 . D2 . F2 . G2 . F2 . D2 . B1 . '
+			},
+			{ voice: 'bell', level: 0.012, notes: '. . G6 . . . E6 . ' }
+		],
+		drums: 'k.s.k.sh'
+	},
 	// Four in a Row: playful and light, in Bb major.
 	'fourrow-menu': {
 		bpm: 104,
@@ -612,6 +649,13 @@ class GameAudio {
 		}
 		if (this.ctx.state === 'suspended') this.ctx.resume();
 		return this.ctx;
+	}
+
+	/** For rounds that are about listening (Brainstack): where to play into, or null if there's no
+	    sound to be had. Muting still works. */
+	line(): { ctx: AudioContext; out: AudioNode } | null {
+		const ctx = this.ensure();
+		return ctx && this.out ? { ctx, out: this.out } : null;
 	}
 
 	/** Pause everything (the games pop-up is closed) or carry on. */
@@ -990,6 +1034,77 @@ const SOUNDS: Record<GameId | 'common', Record<string, Sound>> = {
 		splat: (a) => {
 			a._fx(0.18, 0.22, 'lowpass', 1400, 150);
 			a._tone('sine', 160, 50, 0.15, 0.12);
+		}
+	},
+	brainstack: {
+		tap: (a) => a._tone('sine', 520, 560, 0.05, 0.09),
+		tick2: (a) => a._tone('sine', 360, 340, 0.04, 0.07),
+		move: (a) => {
+			a._tone('triangle', 300, 420, 0.07, 0.11);
+			a._fx(0.03, 0.04, 'bandpass', 1500, 900);
+		},
+		gem: (a) => a._arp([79, 86], 0.045, 'sine', 0.1, 0.12),
+		tick: (a) => a._tone('triangle', 880, 880, 0.05, 0.09),
+		intro: (a) => a._arp([60, 67, 72], 0.07, 'triangle', 0.08, 0.18),
+		go: (a) => a._tone('triangle', 523, 784, 0.12, 0.11),
+		lock: (a) => {
+			a._tone('sine', 220, 160, 0.09, 0.16);
+			a._fx(0.04, 0.06, 'lowpass', 900, 300);
+		},
+		miss: (a) => a._arp([58, 53], 0.1, 'triangle', 0.09, 0.2),
+		ok: (a) => a._arp([64, 67], 0.08, 'triangle', 0.09, 0.2),
+		good: (a) => a._arp([64, 67, 72], 0.075, 'triangle', 0.1, 0.24),
+		perfect: (a) => {
+			a._arp([64, 67, 72, 76, 79], 0.065, 'triangle', 0.1, 0.3);
+			a._arp([88, 91], 0.12, 'sine', 0.05, 0.4);
+		},
+		// Celebrations, from a pop to a fanfare.
+		cheer1: (a) => {
+			a._arp([64, 67, 72, 76], 0.07, 'triangle', 0.1, 0.26);
+			a._fx(0.16, 0.1, 'bandpass', 2400, 5200);
+		},
+		cheer2: (a) => {
+			a._arp([64, 67, 72, 76, 79], 0.065, 'triangle', 0.1, 0.3);
+			for (const d of [0.1, 0.32, 0.5]) {
+				a._fx(0.35, 0.05, 'highpass', 3000, 9000, d);
+				a._tone('sine', 1900, 900, 0.32, 0.035, d);
+			}
+		},
+		cheer3: (a) => {
+			a._arp([60, 64, 67, 72, 76, 79, 84], 0.06, 'triangle', 0.11, 0.34);
+			a._fx(1.1, 0.16, 'lowpass', 300, 1500);
+			a._fx(0.5, 0.07, 'bandpass', 1400, 4200, 0.25);
+		},
+		cheer4: (a) => {
+			a._arp([60, 64, 67, 72], 0.1, 'sawtooth', 0.05, 0.2);
+			a._arp([72, 76, 79, 84, 88, 91], 0.07, 'triangle', 0.11, 0.6);
+			for (const m of [60, 64, 67, 72, 76]) a._tone('triangle', hz(m), hz(m), 1.1, 0.06, 0.46);
+			a._fx(1.6, 0.16, 'bandpass', 900, 1700, 0.35);
+			for (const d of [0.3, 0.7, 1.05]) a._fx(0.4, 0.12, 'lowpass', 900, 120, d);
+		},
+		streak: (a) => {
+			a._arp([60, 64, 67, 72, 76, 79, 84], 0.08, 'triangle', 0.1, 0.35);
+			a._fx(0.5, 0.05, 'highpass', 3000, 7000);
+		},
+		card: (a) => {
+			a._fx(0.12, 0.1, 'bandpass', 1800, 4200);
+			a._arp([72, 79], 0.06, 'sine', 0.09, 0.16);
+		},
+		rip: (a) => a._fx(0.07, 0.13, 'bandpass', 2600, 1800),
+		tear: (a) => {
+			a._fx(0.42, 0.2, 'bandpass', 1400, 5200);
+			a._tone('sine', 180, 90, 0.2, 0.14);
+		},
+		flip1: (a) => a._arp([67, 71], 0.06, 'triangle', 0.09, 0.16),
+		flip2: (a) => a._arp([67, 71, 74], 0.06, 'triangle', 0.1, 0.2),
+		flip3: (a) => {
+			a._arp([67, 71, 74, 79, 83], 0.06, 'triangle', 0.1, 0.28);
+			a._fx(0.5, 0.05, 'highpass', 2500, 8000);
+		},
+		flip4: (a) => {
+			a._arp([60, 67, 72, 76, 79, 84, 88, 91], 0.07, 'triangle', 0.11, 0.5);
+			a._arp([84, 88, 91, 96], 0.14, 'sine', 0.06, 0.6);
+			a._fx(1, 0.07, 'highpass', 2000, 9000);
 		}
 	},
 	foosball: {

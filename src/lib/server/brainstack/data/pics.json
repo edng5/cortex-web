@@ -1,0 +1,892 @@
+[
+	{
+		"id": "975d856efbcc",
+		"kind": "snapshot",
+		"name": "Amsterdam, Netherlands",
+		"lat": 52.37,
+		"lon": 4.89,
+		"by": "Peter K Burian",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Amsterdam_Canal_Tour.jpg"
+	},
+	{
+		"id": "1b7c734ad3f1",
+		"kind": "snapshot",
+		"name": "Angkor Wat, Cambodia",
+		"lat": 13.412,
+		"lon": 103.867,
+		"by": "Marcin Konsek",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:2016_Angkor,_Angkor_Wat,_G%C5%82%C3%B3wna_%C5%9Bwi%C4%85tynia_(27).jpg"
+	},
+	{
+		"id": "bba2ddc46810",
+		"kind": "snapshot",
+		"name": "Bagan, Myanmar",
+		"lat": 21.172,
+		"lon": 94.859,
+		"by": "Vyacheslav Argenberg",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Bagan,_Myanmar,_Ancient_temples_at_sunset.jpg"
+	},
+	{
+		"id": "931ef9f0f490",
+		"kind": "snapshot",
+		"name": "Banff, Canada",
+		"lat": 51.322,
+		"lon": -116.186,
+		"by": "Tobias Alt, Tobi 87",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Moraine_Lake-Banff_NP.JPG"
+	},
+	{
+		"id": "4ec5bf98ef60",
+		"kind": "snapshot",
+		"name": "Bergen, Norway",
+		"lat": 60.397,
+		"lon": 5.324,
+		"by": "Diego Delso",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Bryggen,_Bergen,_Noruega,_2019-09-08,_DD_115-117_PAN.jpg"
+	},
+	{
+		"id": "491e1d5e21af",
+		"kind": "snapshot",
+		"name": "Cape Town, South Africa",
+		"lat": -33.957,
+		"lon": 18.403,
+		"by": "Brendon Wainwright",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:BRENDON_WAINWRIGHT_-_Table_Mountain_2.jpg"
+	},
+	{
+		"id": "6801d14ca7ec",
+		"kind": "snapshot",
+		"name": "Cappadocia, Turkey",
+		"lat": 38.643,
+		"lon": 34.829,
+		"by": "MusikAnimal",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Hot_air_balloons_over_valleys_near_G%C3%B6reme,_Cappadocia_at_dawn_2.JPG"
+	},
+	{
+		"id": "523f081f5cc9",
+		"kind": "snapshot",
+		"name": "Cinque Terre, Italy",
+		"lat": 44.135,
+		"lon": 9.684,
+		"by": "This Photo was taken by Timothy A. Gonsalves . Feel free to ",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Manarola_NW_Cinque_Terre_Sep23_A7C_07233.jpg"
+	},
+	{
+		"id": "06ef1ad6e00c",
+		"kind": "snapshot",
+		"name": "Dubrovnik, Croatia",
+		"lat": 42.641,
+		"lon": 18.108,
+		"by": "ivanbagic",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Dubrovnik_City_Dubrovnik_Croatia_Travel.jpg"
+	},
+	{
+		"id": "d2574020da77",
+		"kind": "snapshot",
+		"name": "Giant's Causeway, Northern Ireland",
+		"lat": 55.241,
+		"lon": -6.512,
+		"by": "code poet on flickr.",
+		"lic": "CC BY-SA 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Causeway-code_poet-4.jpg"
+	},
+	{
+		"id": "434fbd4244bb",
+		"kind": "snapshot",
+		"name": "Great Wall at Mutianyu, China",
+		"lat": 40.432,
+		"lon": 116.565,
+		"by": "Lloyd Tudor",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:The_Mutianyu_section_of_the_Great_Wall_of_China.jpg"
+	},
+	{
+		"id": "85c46b8393b1",
+		"kind": "snapshot",
+		"name": "Ha Long Bay, Vietnam",
+		"lat": 20.91,
+		"lon": 107.184,
+		"by": "Vyacheslav Argenberg",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Ha_Long_Bay,_Tower_karsts.jpg"
+	},
+	{
+		"id": "18fe2b62ab72",
+		"kind": "snapshot",
+		"name": "Hallstatt, Austria",
+		"lat": 47.562,
+		"lon": 13.649,
+		"by": "Ludovic Delot",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Hallstatt_in_warm_morning_light_across_the_lake_(December_2026).jpg"
+	},
+	{
+		"id": "ca653a13c357",
+		"kind": "snapshot",
+		"name": "Havana, Cuba",
+		"lat": 23.137,
+		"lon": -82.359,
+		"by": "Davide Taviani",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Cruising_On_The_Mal%C3%A9con_(116078907).jpeg"
+	},
+	{
+		"id": "a30c9ba4300a",
+		"kind": "snapshot",
+		"name": "Jaipur, India",
+		"lat": 26.924,
+		"lon": 75.827,
+		"by": "Donvikro",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Hawa_Mahal,_Jaipur,_Rajasthan,_India_in_2026.jpg"
+	},
+	{
+		"id": "53f20ffe0dd4",
+		"kind": "snapshot",
+		"name": "Kyoto, Japan",
+		"lat": 34.967,
+		"lon": 135.773,
+		"by": "Basile Morin",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine,_Kyoto,_Japan.jpg"
+	},
+	{
+		"id": "b5883a7860d6",
+		"kind": "snapshot",
+		"name": "Potala Palace, Lhasa",
+		"lat": 29.658,
+		"lon": 91.117,
+		"by": "Ondřej Žváček",
+		"lic": "CC BY 2.5",
+		"page": "https://commons.wikimedia.org/wiki/File:Potala.jpg"
+	},
+	{
+		"id": "870f88e7fdaf",
+		"kind": "snapshot",
+		"name": "Machu Picchu, Peru",
+		"lat": -13.163,
+		"lon": -72.545,
+		"by": "bobistraveling",
+		"lic": "CC BY 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:218_View_from_Inca_Trail_to_Sun_Gate_Machu_Picchu_Peru_2486_(14977553069).jpg"
+	},
+	{
+		"id": "19e0f2e42d68",
+		"kind": "snapshot",
+		"name": "Marrakesh, Morocco",
+		"lat": 31.626,
+		"lon": -7.989,
+		"by": "Boris Macek",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Djemaa_el_Fna.jpg"
+	},
+	{
+		"id": "316842e03de7",
+		"kind": "snapshot",
+		"name": "Meteora, Greece",
+		"lat": 39.721,
+		"lon": 21.631,
+		"by": "Ndresos",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Monastery_of_Rousanou_in_mist,_Meteora,_Greece.jpg"
+	},
+	{
+		"id": "c15a6b8a2c79",
+		"kind": "snapshot",
+		"name": "Easter Island, Chile",
+		"lat": -27.126,
+		"lon": -109.277,
+		"by": "Rivi",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Ahu_Tongariki_cropped.jpg"
+	},
+	{
+		"id": "378b012d3016",
+		"kind": "snapshot",
+		"name": "Mont-Saint-Michel, France",
+		"lat": 48.636,
+		"lon": -1.511,
+		"by": "Lynx1211",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Mont_St_Michel_at_sunrise.jpg"
+	},
+	{
+		"id": "81800ad9f746",
+		"kind": "snapshot",
+		"name": "Monument Valley, USA",
+		"lat": 36.983,
+		"lon": -110.1,
+		"by": "Christian David",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Buttes_du_Rain_God_Mesa,_Monument_Valley,_Arizona.jpg"
+	},
+	{
+		"id": "b9ceb73a716e",
+		"kind": "snapshot",
+		"name": "Nyhavn, Copenhagen",
+		"lat": 55.68,
+		"lon": 12.591,
+		"by": "Jakub Hałun",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Nyhavn,_Copenhagen,_20220618_1728_7354.jpg"
+	},
+	{
+		"id": "bfa1af99efe4",
+		"kind": "snapshot",
+		"name": "Petra, Jordan",
+		"lat": 30.322,
+		"lon": 35.451,
+		"by": "Vyacheslav Argenberg",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Al-Khazneh_2,_Petra,_Jordan.jpg"
+	},
+	{
+		"id": "c15f129873ae",
+		"kind": "snapshot",
+		"name": "Prague, Czechia",
+		"lat": 50.087,
+		"lon": 14.411,
+		"by": "DXR",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:North_view_of_Charles_Bridge_from_M%C3%A1nes%C5%AFv_most,_Prague_20160808_1.jpg"
+	},
+	{
+		"id": "0109ac10a257",
+		"kind": "snapshot",
+		"name": "Reykjavik, Iceland",
+		"lat": 64.142,
+		"lon": -21.927,
+		"by": "Jschildk",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:View_from_the_top_of_Hallgr%C3%ADmskirkja.JPG"
+	},
+	{
+		"id": "39ac42a60208",
+		"kind": "snapshot",
+		"name": "Rio de Janeiro, Brazil",
+		"lat": -22.949,
+		"lon": -43.157,
+		"by": "Wilfredo Rodríguez (Wilfredor)",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Rio_skyline_and_Cristo_Redentor_from_Sugarloaf_Mountain,_Brazil.jpg"
+	},
+	{
+		"id": "c19a6622ec6e",
+		"kind": "snapshot",
+		"name": "Salar de Uyuni, Bolivia",
+		"lat": -20.134,
+		"lon": -67.489,
+		"by": "Luca Galuzzi ( Lucag ), edit by Trialsanderrors",
+		"lic": "CC BY-SA 2.5",
+		"page": "https://commons.wikimedia.org/wiki/File:Piles_of_Salt_Salar_de_Uyuni_Bolivia_Luca_Galuzzi_2006_a.jpg"
+	},
+	{
+		"id": "8ec654a80c94",
+		"kind": "snapshot",
+		"name": "Santorini, Greece",
+		"lat": 36.461,
+		"lon": 25.375,
+		"by": "Giles Laurent",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:1000_Three_domes_of_Oia_in_Santorini_Photo_by_Giles_Laurent.jpg"
+	},
+	{
+		"id": "abdfb784f86a",
+		"kind": "snapshot",
+		"name": "Sigiriya, Sri Lanka",
+		"lat": 7.957,
+		"lon": 80.76,
+		"by": "Bernard Gagnon",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Sigiriya.jpg"
+	},
+	{
+		"id": "edc4ac45f2b5",
+		"kind": "snapshot",
+		"name": "Skellig Michael, Ireland",
+		"lat": 51.771,
+		"lon": -10.54,
+		"by": "Stinglehammer",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:The_steps_up_to_the_monastery_at_Skellig_Michael_02.jpg"
+	},
+	{
+		"id": "2536296dec22",
+		"kind": "snapshot",
+		"name": "Torres del Paine, Chile",
+		"lat": -50.943,
+		"lon": -73.407,
+		"by": "Diego Delso",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Cuernos_del_Paine,_Parque_Nacional_Torres_del_Paine,_Chile1.jpg"
+	},
+	{
+		"id": "720b7ffec28b",
+		"kind": "snapshot",
+		"name": "Uluru, Australia",
+		"lat": -25.344,
+		"lon": 131.036,
+		"by": "Dietmar Rabich",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Petermann_Ranges_(AU),_Uluru-Kata_Tjuta_National_Park,_Uluru_--_2019_--_3688.jpg"
+	},
+	{
+		"id": "ac0b2b8cec29",
+		"kind": "snapshot",
+		"name": "Venice, Italy",
+		"lat": 45.438,
+		"lon": 12.336,
+		"by": "Saffron Blaze",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Rialto_Gondoliers.jpg"
+	},
+	{
+		"id": "76906cb7e92a",
+		"kind": "snapshot",
+		"name": "Wadi Rum, Jordan",
+		"lat": 29.576,
+		"lon": 35.42,
+		"by": "Peter Chisholm",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Wadi_rum_desert.jpg"
+	},
+	{
+		"id": "60d4fee22bf2",
+		"kind": "snapshot",
+		"name": "Baobab Avenue, Madagascar",
+		"lat": -20.251,
+		"lon": 44.419,
+		"by": "Pat Hooper from Chicago, IL, USA",
+		"lic": "CC BY-SA 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Adansonia_grandidieri_Pat_Hooper.jpg"
+	},
+	{
+		"id": "a6709ec2ea36",
+		"kind": "snapshot",
+		"name": "Bruges, Belgium",
+		"lat": 51.208,
+		"lon": 3.227,
+		"by": "CEphoto, Uwe Aranas",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Bruges_Belgium_De-groote-Hollander-Huidenvettersplein-12-03.jpg"
+	},
+	{
+		"id": "6d2c19f42c18",
+		"kind": "snapshot",
+		"name": "Cartagena, Colombia",
+		"lat": 10.424,
+		"lon": -75.551,
+		"by": "Miguel Ángel Barrera",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Amarillo_Latente.jpg"
+	},
+	{
+		"id": "efede5c30b72",
+		"kind": "snapshot",
+		"name": "Chefchaouen, Morocco",
+		"lat": 35.169,
+		"lon": -5.264,
+		"by": "Badr Rachadi",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Chefchaouen-the-blue-city-of-morocco-with-palm-trees-and-the-mountain-view-in-the-backrgound.jpg"
+	},
+	{
+		"id": "b195cfe61686",
+		"kind": "snapshot",
+		"name": "Djenné, Mali",
+		"lat": 13.905,
+		"lon": -4.555,
+		"by": "Ruud Zwart",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Djenne_great_mud_mosque.jpg"
+	},
+	{
+		"id": "eac630e56758",
+		"kind": "snapshot",
+		"name": "Yangshuo, China",
+		"lat": 24.778,
+		"lon": 110.497,
+		"by": "Gerd Eichmann",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Yangshuo-18-Spieglung_im_Teich-2012-gje.jpg"
+	},
+	{
+		"id": "f7735410143d",
+		"kind": "snapshot",
+		"name": "Lalibela, Ethiopia",
+		"lat": 12.032,
+		"lon": 39.043,
+		"by": "Bernard Gagnon",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Bete_Giyorgis_01.jpg"
+	},
+	{
+		"id": "c48f571651b9",
+		"kind": "snapshot",
+		"name": "Milford Sound, New Zealand",
+		"lat": -44.641,
+		"lon": 167.897,
+		"by": "Bernard Spragg. NZ from Christchurch, New Zealand",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Fiordland_National_Park_NZ_FZ200_(14303138684).jpg"
+	},
+	{
+		"id": "b0365a04dea2",
+		"kind": "snapshot",
+		"name": "Neuschwanstein, Germany",
+		"lat": 47.558,
+		"lon": 10.75,
+		"by": "Carsten Steger",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Aerial_image_of_Neuschwanstein_Castle_(view_from_the_northwest).jpg"
+	},
+	{
+		"id": "822b59c45071",
+		"kind": "snapshot",
+		"name": "Pamukkale, Turkey",
+		"lat": 37.924,
+		"lon": 29.123,
+		"by": "Antoine Taveneaux",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Pamukkale_30.jpg"
+	},
+	{
+		"id": "af1d544d1735",
+		"kind": "snapshot",
+		"name": "Paro Taktsang, Bhutan",
+		"lat": 27.492,
+		"lon": 89.363,
+		"by": "Original: Nina R from Africa Derivative work: UnpetitproleX",
+		"lic": "CC BY 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Paro_Taktsang,_Bhutan_(edited).jpg"
+	},
+	{
+		"id": "040da7bd2ac6",
+		"kind": "snapshot",
+		"name": "Plitvice Lakes, Croatia",
+		"lat": 44.865,
+		"lon": 15.582,
+		"by": "Minestrone",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Plitvice_Lakes,_Canyon,_Lower_Lakes.JPG"
+	},
+	{
+		"id": "1ec5927dfc8a",
+		"kind": "snapshot",
+		"name": "Porto, Portugal",
+		"lat": 41.141,
+		"lon": -8.611,
+		"by": "Deensel",
+		"lic": "CC BY 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Dom_Lu%C3%ADs_I_Bridge_(36961760686).jpg"
+	},
+	{
+		"id": "1d32ebd2f5d4",
+		"kind": "snapshot",
+		"name": "Samarkand, Uzbekistan",
+		"lat": 39.655,
+		"lon": 66.976,
+		"by": "Registan_-_Gusjer.jpg : Gustavo Jeronimo from Aranjuez, Spai",
+		"lic": "CC BY 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:RegistanSquare_Samarkand.jpg"
+	},
+	{
+		"id": "fadaa4eefaba",
+		"kind": "snapshot",
+		"name": "San Francisco, USA",
+		"lat": 37.776,
+		"lon": -122.433,
+		"by": "en:User:Paul.h",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:SF_From_Marin_Highlands3.jpg"
+	},
+	{
+		"id": "a5901e115cf6",
+		"kind": "snapshot",
+		"name": "Singapore",
+		"lat": 1.284,
+		"lon": 103.861,
+		"by": "This Photo was taken by Supanut Arunoprayote . Feel free to ",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Marina_Bay_Sands_(I).jpg"
+	},
+	{
+		"id": "4560fa1ab8fd",
+		"kind": "snapshot",
+		"name": "Sossusvlei, Namibia",
+		"lat": -24.76,
+		"lon": 15.293,
+		"by": "Diego Delso",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Dead_Vlei,_Sossusvlei,_Namibia,_2018-08-06,_DD_086.jpg"
+	},
+	{
+		"id": "d45202d9ec0c",
+		"kind": "snapshot",
+		"name": "Svalbard, Norway",
+		"lat": 78.223,
+		"lon": 15.647,
+		"by": "Bjørn Christian Tørrissen",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Longyearbyen-spisshus-2022.jpg"
+	},
+	{
+		"id": "6350f581870d",
+		"kind": "snapshot",
+		"name": "Tallinn, Estonia",
+		"lat": 59.437,
+		"lon": 24.745,
+		"by": "Ben Bender",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Old_Town_of_Tallinn,_Tallinn,_Estonia_-_panoramio_(58).jpg"
+	},
+	{
+		"id": "3586b33fbeb5",
+		"kind": "snapshot",
+		"name": "Timbuktu, Mali",
+		"lat": 16.773,
+		"lon": -3.007,
+		"by": "Anne and David",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:2007_Sankore_Mosque_Timbuktu_01.jpg"
+	},
+	{
+		"id": "f4e5ec32995c",
+		"kind": "snapshot",
+		"name": "Ushuaia, Argentina",
+		"lat": -54.807,
+		"lon": -68.304,
+		"by": "David Stanley from Nanaimo, Canada",
+		"lic": "CC BY 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Casa_Beban_(15952733035).jpg"
+	},
+	{
+		"id": "245fe863b4d9",
+		"kind": "snapshot",
+		"name": "Zhangjiajie, China",
+		"lat": 29.345,
+		"lon": 110.44,
+		"by": "chensiyuan",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:1_zhangjiajie_huangshizhai_wulingyuan_panorama_2012.jpg"
+	},
+	{
+		"id": "c132022bc2fb",
+		"kind": "above",
+		"name": "The IJsselmeer, Netherlands",
+		"lat": 52.6,
+		"lon": 5.2,
+		"by": "Copernicus Sentinel-2, ESA",
+		"lic": "CC BY-SA 3.0 igo",
+		"page": "https://commons.wikimedia.org/wiki/File:Afsluitdijk_Netherlands_Satellite_Photo_by_Sentinel-2_30_June_2018.jpg"
+	},
+	{
+		"id": "89802c40322c",
+		"kind": "above",
+		"name": "Aral Sea",
+		"lat": 45,
+		"lon": 59.5,
+		"by": "NASA",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:AralSea(1997)_NASA_STS085-503-119.jpg"
+	},
+	{
+		"id": "6401d21d3f22",
+		"kind": "above",
+		"name": "Barringer Crater, USA",
+		"lat": 35.027,
+		"lon": -111.022,
+		"by": "National Map Seamless Server",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Meteor_Crater_-_Arizona.jpg"
+	},
+	{
+		"id": "60af9bb8cdb4",
+		"kind": "above",
+		"name": "Bosphorus, Istanbul",
+		"lat": 41.05,
+		"lon": 29.03,
+		"by": "Astronaut photograph ISS008-E-21752",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Istanbul_and_Bosporus_big.jpg"
+	},
+	{
+		"id": "1fe7fd7fbd82",
+		"kind": "above",
+		"name": "Cape Cod, USA",
+		"lat": 41.7,
+		"lon": -70.1,
+		"by": "NASA/Landsat 7. Original uploader was Ktr101 at en.wikipedia",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Cape_Cod_Landsat_7.jpg"
+	},
+	{
+		"id": "1ab618bc13f0",
+		"kind": "above",
+		"name": "Ganges Delta, Bangladesh",
+		"lat": 22,
+		"lon": 89.5,
+		"by": "MODIS Land Rapid Response Team, NASA GSFC",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Ganges_Delta_(MODIS_2026-03-04).jpg"
+	},
+	{
+		"id": "4afd570c13b6",
+		"kind": "above",
+		"name": "Grand Canyon, USA",
+		"lat": 36.1,
+		"lon": -112.1,
+		"by": "Astronaut photograph ISS039-E-5258; taken by the Expedition ",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:GrandCanyon.NASA.2014.jpg"
+	},
+	{
+		"id": "649c8b746ca4",
+		"kind": "above",
+		"name": "Great Barrier Reef, Australia",
+		"lat": -18.3,
+		"lon": 147.7,
+		"by": "Luka Peternel",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Arlington-Reef-2018-aerial-view-Luka-Peternel.jpg"
+	},
+	{
+		"id": "0b10d158441f",
+		"kind": "above",
+		"name": "Great Salt Lake, USA",
+		"lat": 41.1,
+		"lon": -112.5,
+		"by": "Alexander Gerst",
+		"lic": "CC BY-SA 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Great_Salt_Lake_Utah_-_Gro%C3%9Fe_Salzsee_Utah_(Satellite_picture).jpg"
+	},
+	{
+		"id": "26575ff64730",
+		"kind": "above",
+		"name": "Hawaii, USA",
+		"lat": 19.6,
+		"lon": -155.5,
+		"by": "Jacques Descloitres",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Hawaje-NoRedLine.jpg"
+	},
+	{
+		"id": "fdd6cf89fbe6",
+		"kind": "above",
+		"name": "Lake Nasser, Egypt",
+		"lat": 22.9,
+		"lon": 32.3,
+		"by": "NASA Earth Observatory image by Joshua Stevens, using Landsa",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Lakenasser_oli_2013-2020_lrg.jpeg"
+	},
+	{
+		"id": "47802868562c",
+		"kind": "above",
+		"name": "Lake Chad",
+		"lat": 13.2,
+		"lon": 14.1,
+		"by": "Jeff Schmaltz, MODIS Land Rapid Response Team, NASA GSFC",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Lake_Chad_(MODIS_2018-06-07).jpg"
+	},
+	{
+		"id": "bb10ccec3a6b",
+		"kind": "above",
+		"name": "Manhattan, New York",
+		"lat": 40.78,
+		"lon": -73.97,
+		"by": "The original uploader was Wv235 at English Wikipedia .",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:NASA_NYC_2002.jpg"
+	},
+	{
+		"id": "762c6d826403",
+		"kind": "above",
+		"name": "Manicouagan Crater, Canada",
+		"lat": 51.38,
+		"lon": -68.7,
+		"by": "NASA",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:ISS-30_Manicouagan_Reservoir_in_Quebec,_Canada.jpg"
+	},
+	{
+		"id": "2639874f5717",
+		"kind": "above",
+		"name": "Mississippi Delta, USA",
+		"lat": 29.2,
+		"lon": -89.3,
+		"by": "See below",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Mississippi_River_Delta_and_Sediment_Plume.jpg"
+	},
+	{
+		"id": "8e57532bb299",
+		"kind": "above",
+		"name": "Mount Etna, Italy",
+		"lat": 37.751,
+		"lon": 14.993,
+		"by": "NASA",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Etna_eruption_seen_from_the_International_Space_Station.jpg"
+	},
+	{
+		"id": "227c55837986",
+		"kind": "above",
+		"name": "Mount Fuji, Japan",
+		"lat": 35.361,
+		"lon": 138.727,
+		"by": "NASA Johnson Space Center",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Near-overhead_shot_of_Mount_Fuji_taken_from_the_International_Space_Station_(iss074e0459342).jpg"
+	},
+	{
+		"id": "a37b97e988dc",
+		"kind": "above",
+		"name": "Richat Structure, Mauritania",
+		"lat": 21.124,
+		"lon": -11.397,
+		"by": "NASA",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Richat_Structure_ISS030-E-12516.jpg"
+	},
+	{
+		"id": "ce69faf2aa65",
+		"kind": "above",
+		"name": "Rio de la Plata",
+		"lat": -35,
+		"lon": -57,
+		"by": "Earth Sciences and Image Analysis Laboratory, NASA Johnson S",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Rio_de_la_Plata_BA_2.JPG"
+	},
+	{
+		"id": "03b7ec7c37f3",
+		"kind": "above",
+		"name": "San Francisco Bay, USA",
+		"lat": 37.75,
+		"lon": -122.35,
+		"by": "Copernicus Sentinel-2, ESA",
+		"lic": "CC BY-SA 3.0 igo",
+		"page": "https://commons.wikimedia.org/wiki/File:Bay_Area_by_Sentinel-2,_2019-03-11_(small_version).jpg"
+	},
+	{
+		"id": "18d9330fe724",
+		"kind": "above",
+		"name": "Lake Eyre, Australia",
+		"lat": -28.5,
+		"lon": 137.3,
+		"by": "NASA/STS-35",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:STS035-502-4.jpg"
+	},
+	{
+		"id": "5f30c9c4f11f",
+		"kind": "above",
+		"name": "Suez Canal, Egypt",
+		"lat": 30.4,
+		"lon": 32.35,
+		"by": "Axelspace Corporation",
+		"lic": "CC BY-SA 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Suez_Canal,_Egypt_(satellite_view).jpg"
+	},
+	{
+		"id": "a18e4807d831",
+		"kind": "above",
+		"name": "The Dead Sea",
+		"lat": 31.5,
+		"lon": 35.5,
+		"by": "NASA",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:STS028-96-65.jpg"
+	},
+	{
+		"id": "7bd6df9618b7",
+		"kind": "above",
+		"name": "The Lena Delta, Russia",
+		"lat": 72.5,
+		"lon": 126.7,
+		"by": "none (Landsat)",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Lena_River_Delta_-_Landsat_2000.jpg"
+	},
+	{
+		"id": "6aef0d707aff",
+		"kind": "above",
+		"name": "The Nile Delta, Egypt",
+		"lat": 31,
+		"lon": 31,
+		"by": "NASA",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Nile_delta_landsat_false_color.jpg"
+	},
+	{
+		"id": "6779ae1cd8e4",
+		"kind": "above",
+		"name": "The Palm Jumeirah, Dubai",
+		"lat": 25.117,
+		"lon": 55.133,
+		"by": "Member of the Expedition 22 crew.",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Artificial_Archipelagos,_Dubai,_United_Arab_Emirates_ISS022-E-024940_lrg_(cropped).jpg"
+	},
+	{
+		"id": "7d9f56f4f42d",
+		"kind": "above",
+		"name": "Tokyo Bay, Japan",
+		"lat": 35.5,
+		"lon": 139.8,
+		"by": "NASA (Space Shuttle mission)",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Tokyo-Yokohama-Kawasaki_urban_area_and_the_Tokyo_Bay.jpg"
+	},
+	{
+		"id": "a4bc09c5a2e9",
+		"kind": "above",
+		"name": "Uluru, Australia",
+		"lat": -25.344,
+		"lon": 131.036,
+		"by": "NASA/JSC Gateway to Astronaut Photography of Earth / Caption",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Uluru_from_above_Iss049e010638_lrg.jpg"
+	},
+	{
+		"id": "dd24a9d7eb8e",
+		"kind": "above",
+		"name": "Venice lagoon, Italy",
+		"lat": 45.42,
+		"lon": 12.33,
+		"by": "Robert Simmon, NASA’s Earth Observatory",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:2001-NASA-Satellitenaufnahme_Venedig.jpg"
+	},
+	{
+		"id": "109c82eaa0c5",
+		"kind": "above",
+		"name": "Mount St. Helens, USA",
+		"lat": 46.191,
+		"lon": -122.195,
+		"by": "Image by Pat Scaramuzza provided by Ron Beck, USGS EROS Data",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Mount_St_Helens_(14042).jpg"
+	},
+	{
+		"id": "244e7c73b745",
+		"kind": "above",
+		"name": "Maldives",
+		"lat": 4.2,
+		"lon": 73.4,
+		"by": "European Space Agency",
+		"lic": "CC BY-SA 3.0 igo",
+		"page": "https://commons.wikimedia.org/wiki/File:Jewels_of_the_Maldives_ESA416704.jpg"
+	}
+]

@@ -1,0 +1,557 @@
+// Brainstack, as it's played: starting a round, marking an answer, cards, streaks, the curve,
+// packs, leagues and badges. The browser only ever shows what this says.
+import crypto from 'node:crypto';
+import { decrypt, keysConfigured } from '$lib/server/crypto';
+import { getPlayerName } from '$lib/server/player-name';
+import { maskEmail } from '$lib/server/scores';
+import {
+	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, type FinishInfo, HAND_MAX, LEAGUES, type Me, PACK_SIZE, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Today, gradeFor, info, isA, levelOf
+} from '$lib/games/brainstack/types';
+import { addDays, dayNow, daysBetween, resetAt, stackNo, weekOf } from './clock';
+import { type DayRound, maker, roundsFor, sample, warm } from './day';
+import type { Crowd, Scored } from './kit';
+import { db } from './store';
+
+export class Refused extends Error {}
+const no = (msg: string): never => {
+	throw new Refused(msg);
+};
+
+// ── Who's playing ──
+export interface Player { id: string; user_id: string | null; xp: number; streak: number; best: number; last_day: string | null; days: number; skin: string; bonus: number; tier: number; code: string | null }
+const guestId = (vid: string) => `g:${crypto.createHash('sha256').update(vid).digest('hex').slice(0, 32)}`;
+const getPlayer = (id: string) => db().prepare('SELECT * FROM bs_players WHERE id = ?').get(id) as Player | undefined;
+
+/** `keep` false: only looking, so a new guest isn't saved yet (most visitors never play). */
+export function playerFor(user: { id: string } | null, vid: string, keep = true): Player {
+	const d = db();
+	const guest = getPlayer(guestId(vid));
+	if (!user) {
+		if (guest) return guest;
+		if (!keep) return { id: guestId(vid), user_id: null, xp: 0, streak: 0, best: 0, last_day: null, days: 0, skin: 'classic', bonus: 0, tier: 0, code: null };
+		d.prepare('INSERT OR IGNORE INTO bs_players (id, created_at) VALUES (?, ?)').run(guestId(vid), Date.now());
+		return getPlayer(guestId(vid))!;
+	}
+	const id = `u:${user.id}`;
+	const had = getPlayer(id);
+	if (!had) {
+		// First time signed in: what this browser did as a guest becomes the account's.
+		if (guest) d.prepare('UPDATE bs_players SET id = ?, user_id = ? WHERE id = ?').run(id, user.id, guest.id);
+		else d.prepare('INSERT OR IGNORE INTO bs_players (id, user_id, created_at) VALUES (?, ?, ?)').run(id, user.id, Date.now());
+		return getPlayer(id)!;
+	}
+	// Played today as a guest, then signed in: that's today's go (no second look at the answers).
+	if (guest) {
+		const day = dayNow();
+		const theirs = runOf(day, guest.id);
+		if (theirs && !runOf(day, id)) {
+			d.transaction(() => {
+				d.prepare('UPDATE bs_runs SET player = ? WHERE day = ? AND player = ?').run(id, day, guest.id);
+				d.prepare('UPDATE bs_plays SET player = ? WHERE day = ? AND player = ?').run(id, day, guest.id);
+				if (theirs.finished_at) keepStreak(getPlayer(id)!, day);
+			})();
+			return getPlayer(id)!;
+		}
+	}
+	return had;
+}
+
+// ── The curve ──
+interface Run { day: string; player: string; started_at: number; finished_at: number | null; total: number | null; card: string | null; top_pct: number | null; grade: string | null; rank: number | null; players: number | null }
+interface Play { day: string; player: string; i: number; started_at: number; ends_at: number; done_at: number | null; card: CardId | null; first: string | null; steps: string | null; quiet: number; peeks: number; base: number | null; speed: number | null; score: number | null; left_frac: number | null; detail: string | null }
+const playsOf = (day: string, p: string) => db().prepare('SELECT * FROM bs_plays WHERE day = ? AND player = ? ORDER BY i').all(day, p) as Play[];
+/** The round as this player has it: the quiet one, if they couldn't listen. */
+const roundOf = (pl: { day: string; i: number; quiet: number }): DayRound => {
+	const r = roundsFor(pl.day)[pl.i];
+	return pl.quiet && r.quiet ? r.quiet : r;
+};
+const runOf = (day: string, p: string) => db().prepare('SELECT * FROM bs_runs WHERE day = ? AND player = ?').get(day, p) as Run | undefined;
+
+/** Before many have played, the curve leans on this estimate, counted as 20 players. */
+const PRIOR = 20, MEAN = 372, SPREAD = 92;
+const ENOUGH = 30;
+/** Share of a bell curve below x. */
+const below = (x: number, mean: number, sd: number) => {
+	const z = (x - mean) / sd, t = 1 / (1 + 0.2316419 * Math.abs(z));
+	const p = 0.3989423 * Math.exp((-z * z) / 2) * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+	return z > 0 ? 1 - p : p;
+};
+export function standing(day: string, total: number, self: string): Standing {
+	const c = db().prepare('SELECT COUNT(*) n, SUM(total > ?) above, SUM(total = ? AND player <> ?) level FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL').get(total, total, self, day) as { n: number; above: number | null; level: number | null };
+	const n = Math.max(1, c.n), above = c.above ?? 0, level = c.level ?? 0;
+	// The estimate fades out as real players come in.
+	const prior = PRIOR * Math.max(0, 1 - n / (ENOUGH * 4));
+	const topPct = Math.max(0.5, Math.min(100, (100 * (above + level / 2 + prior * (1 - below(total, MEAN, SPREAD)) + 0.5)) / (n + prior)));
+	const totals = (db().prepare('SELECT total FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL LIMIT 4000').all(day) as { total: number }[]).map((x) => x.total);
+	const curve = Array.from({ length: 36 }, (_, k) => {
+		const x = (k + 0.5) * 20, g = (m: number, sd: number) => Math.exp(-((x - m) ** 2) / (2 * sd * sd)) / sd;
+		return prior * g(MEAN, SPREAD) + totals.reduce((a, t) => a + g(t, 34), 0);
+	});
+	const top = Math.max(...curve);
+	return { total, topPct: Math.round(topPct * 10) / 10, grade: gradeFor(topPct), rank: above + 1, players: n, estimated: n < ENOUGH, curve: curve.map((v) => Math.round((v / top) * 1000) / 1000) };
+}
+/** Share of players beaten in one round. */
+function beat(day: string, i: number, base: number, self: string): number {
+	const c = db().prepare('SELECT COUNT(*) n, SUM(base < ?) less, SUM(base = ?) level FROM bs_plays WHERE day = ? AND i = ? AND done_at IS NOT NULL AND player <> ?').get(base, base, day, i, self) as { n: number; less: number | null; level: number | null };
+	const guess = below(base + (base >= 100 ? 14 : 0), 56, 29);
+	return Math.round((100 * ((c.less ?? 0) + (c.level ?? 0) / 2 + PRIOR * guess)) / (c.n + PRIOR));
+}
+
+// ── Streaks ──
+const shieldsOf = (p: string) => (db().prepare("SELECT COUNT(*) n FROM bs_cards WHERE player = ? AND kind = 'shield' AND used_day IS NULL").get(p) as { n: number }).n;
+/** The streak as it stands today: missed days can still be covered by shields. */
+function streakNow(p: Player, day: string): { streak: number; need: number } {
+	if (!p.last_day) return { streak: 0, need: 0 };
+	const missed = daysBetween(p.last_day, day) - 1;
+	if (missed <= 0) return { streak: p.streak, need: 0 };
+	return missed <= shieldsOf(p.id) ? { streak: p.streak, need: missed } : { streak: 0, need: 0 };
+}
+/** Today is finished: the streak goes up (using shields for missed days), or starts again. */
+function keepStreak(p: Player, day: string): { streak: number; shieldUsed: boolean } {
+	if (p.last_day === day) return { streak: p.streak, shieldUsed: false };
+	const { streak, need } = streakNow(p, day);
+	if (need) db().prepare("UPDATE bs_cards SET used_day = ? WHERE id IN (SELECT id FROM bs_cards WHERE player = ? AND kind = 'shield' AND used_day IS NULL ORDER BY id LIMIT ?)").run(day, p.id, need);
+	const next = streak + 1;
+	db().prepare('UPDATE bs_players SET streak = ?, best = MAX(best, ?), last_day = ?, days = days + 1 WHERE id = ?').run(next, next, day, p.id);
+	return { streak: next, shieldUsed: need > 0 };
+}
+/** Days in a row at A− or better, up to yesterday (and today, so far). */
+function aStreak(p: string, day: string, today: string | null): number {
+	const rows = db().prepare('SELECT day, grade FROM bs_runs WHERE player = ? AND day < ? AND grade IS NOT NULL ORDER BY day DESC LIMIT 400').all(p, day) as { day: string; grade: string }[];
+	let n = isA(today) ? 1 : 0, want = addDays(day, -1);
+	if (today && !n) return 0;
+	for (const r of rows) {
+		if (r.day !== want || !isA(r.grade)) break;
+		n++;
+		want = addDays(want, -1);
+	}
+	return n;
+}
+
+// ── Leagues: up to 30 players at the same level, a new table every Monday ──
+const GROUP = 30;
+const moves = (n: number) => (n >= 15 ? { up: 5, down: 5 } : { up: Math.ceil(n / 3), down: n >= 6 ? Math.floor(n / 4) : 0 });
+function table(week: string, tier: number, grp: number): { player: string; points: number; days: number }[] {
+	return db()
+		.prepare(`SELECT l.player, COALESCE(SUM(r.total), 0) points, COUNT(r.total) days FROM bs_leagues l
+			LEFT JOIN bs_runs r ON r.player = l.player AND r.finished_at IS NOT NULL AND r.day >= ? AND r.day < ?
+			WHERE l.week = ? AND l.tier = ? AND l.grp = ? GROUP BY l.player ORDER BY points DESC, days DESC, l.player`)
+		.all(week, addDays(week, 7), week, tier, grp) as { player: string; points: number; days: number }[];
+}
+function joinLeague(p: Player, day: string) {
+	if (!p.user_id) return;
+	const d = db(), week = weekOf(day);
+	if (d.prepare('SELECT 1 FROM bs_leagues WHERE week = ? AND player = ?').get(week, p.id)) return;
+	const open = d.prepare('SELECT grp, COUNT(*) n FROM bs_leagues WHERE week = ? AND tier = ? GROUP BY grp ORDER BY grp DESC LIMIT 1').get(week, p.tier) as { grp: number; n: number } | undefined;
+	d.prepare('INSERT INTO bs_leagues (week, player, tier, grp) VALUES (?, ?, ?, ?)').run(week, p.id, p.tier, !open ? 1 : open.n < GROUP ? open.grp : open.grp + 1);
+}
+
+// ── Closing days and weeks ──
+/** Days that are over: everyone's final rank and grade. Then, after Sunday, the leagues move. */
+function closeOld(today: string) {
+	const d = db();
+	const open = d.prepare('SELECT day FROM bs_days WHERE day < ? AND closed = 0 ORDER BY day').all(today) as { day: string }[];
+	for (const { day } of open) {
+		d.transaction(() => {
+			const runs = d.prepare('SELECT player, total FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL').all(day) as { player: string; total: number }[];
+			for (const r of runs) {
+				const s = standing(day, r.total, r.player);
+				d.prepare('UPDATE bs_runs SET top_pct = ?, grade = ?, rank = ?, players = ? WHERE day = ? AND player = ?').run(s.topPct, s.grade, s.rank, s.players, day, r.player);
+				if (s.grade === 'A+') badge(r.player, 'aplus', day);
+			}
+			d.prepare('UPDATE bs_days SET closed = 1 WHERE day = ?').run(day);
+		})();
+	}
+	const weeks = d.prepare('SELECT DISTINCT week FROM bs_leagues WHERE week < ? AND moved IS NULL').all(weekOf(today)) as { week: string }[];
+	for (const w of weeks) {
+		const groups = d.prepare('SELECT DISTINCT tier, grp FROM bs_leagues WHERE week = ?').all(w.week) as { tier: number; grp: number }[];
+		d.transaction(() => {
+			for (const g of groups) {
+				const t = table(w.week, g.tier, g.grp);
+				const { up, down } = moves(t.length);
+				t.forEach((row, k) => {
+					const by = k < up && g.tier < LEAGUES.length - 1 ? 1 : k >= t.length - down && g.tier > 0 ? -1 : 0;
+					d.prepare('UPDATE bs_leagues SET moved = ? WHERE week = ? AND player = ?').run(by, w.week, row.player);
+					d.prepare('UPDATE bs_players SET tier = ? WHERE id = ?').run(g.tier + by, row.player);
+				});
+			}
+		})();
+	}
+}
+let closedFor = '';
+function tidy() {
+	const day = dayNow();
+	if (closedFor === day) return;
+	closeOld(day);
+	closedFor = day;
+}
+
+// ── Badges ──
+const badge = (p: string, b: string, day: string) => db().prepare('INSERT OR IGNORE INTO bs_badges (player, badge, day) VALUES (?, ?, ?)').run(p, b, day).changes > 0;
+
+// ── What a player sees ──
+const handOf = (p: string): Card[] => db().prepare("SELECT id, kind FROM bs_cards WHERE player = ? AND used_day IS NULL ORDER BY CASE kind WHEN 'pass' THEN 0 WHEN 'peek' THEN 1 WHEN 'hint' THEN 2 ELSE 3 END, id").all(p) as Card[];
+function nameOf(p: { id: string; user_id: string | null }): string {
+	if (!p.user_id) return 'Guest';
+	const n = getPlayerName(p.user_id);
+	if (n) return n;
+	const u = db().prepare('SELECT email_enc FROM users WHERE id = ?').get(p.user_id) as { email_enc: string } | undefined;
+	try {
+		return u && keysConfigured() ? maskEmail(decrypt(u.email_enc)) : 'Player';
+	} catch {
+		return 'Player';
+	}
+}
+function me(p: Player, day: string, today: string | null): Me {
+	const { streak } = streakNow(p, day);
+	const week = weekOf(day);
+	const lg = db().prepare('SELECT tier FROM bs_leagues WHERE week = ? AND player = ?').get(week, p.id) as { tier: number } | undefined;
+	const tier = lg?.tier ?? p.tier;
+	return {
+		signedIn: !!p.user_id, name: p.user_id ? getPlayerName(p.user_id) : null, streak, best: p.best, aStreak: aStreak(p.id, day, today), safe: p.last_day === day, shields: shieldsOf(p.id),
+		xp: p.xp, ...levelOf(p.xp), days: p.days, skin: p.skin, hand: handOf(p.id), packReady: !db().prepare('SELECT 1 FROM bs_packs WHERE player = ? AND week = ?').get(p.id, week), nextPackAt: Date.parse(addDays(week, 7)), bonusCards: p.bonus,
+		league: p.user_id ? { tier, name: LEAGUES[tier] } : null
+	};
+}
+function resultOf(id: RoundId, pl: Play, day: string, p: string): RoundResult {
+	const d = JSON.parse(pl.detail!) as Partial<RoundResult>;
+	const out: RoundResult = { i: pl.i, id, base: pl.base!, speed: pl.speed!, score: pl.score!, card: pl.card, you: d.you ?? '', best: d.best ?? '', note: d.note, reveal: d.reveal, beat: beat(day, pl.i, pl.base!, p) };
+	if (info(id).ui === 'pin') {
+		const pins = db().prepare('SELECT lat, lon FROM bs_plays WHERE day = ? AND i = ? AND lat IS NOT NULL AND player <> ? ORDER BY done_at DESC LIMIT 200').all(day, pl.i, p) as { lat: number; lon: number }[];
+		out.crowd = { pins: pins.map((x) => [x.lat, x.lon]), total: pins.length };
+	}
+	return out;
+}
+const playersToday = (day: string) => (db().prepare('SELECT COUNT(*) n FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL').get(day) as { n: number }).n;
+
+export function today(p: Player): Today {
+	tidy();
+	const day = dayNow();
+	const rounds = roundsFor(day);
+	warm();
+	const plays = playsOf(day, p.id), run = runOf(day, p.id);
+	const results = plays.filter((x) => x.done_at).map((x) => resultOf(roundOf(x).id, x, day, p.id));
+	const st = run?.finished_at ? standing(day, run.total!, p.id) : null;
+	const y = runOf(addDays(day, -1), p.id);
+	return {
+		day, no: stackNo(day), resetsAt: resetAt(day), now: Date.now(),
+		// Only the families are told in advance, and not the Capstone's; then each round as it comes up.
+		lineup: rounds.map((r, i) => {
+			const pl = plays.find((x) => x.i === i), id = pl ? roundOf(pl).id : r.id;
+			return i <= results.length ? { family: info(id).family, id } : { family: i === PER_DAY - 1 ? null : info(id).family };
+		}),
+		results, openRound: plays.find((x) => !x.done_at)?.i ?? null, finished: !!run?.finished_at, standing: st, cardUsed: !!run?.card,
+		me: me(p, day, st?.grade ?? null), players: playersToday(day),
+		yesterday: y?.grade ? { grade: y.grade, rank: y.rank!, players: y.players!, total: y.total! } : null
+	};
+}
+
+// ── Playing ──
+/** Three, two, one: the player has pressed Play, and the clock starts after this. */
+const INTRO = 1900;
+/** Slack for slow connections once the clock runs out. */
+const GRACE = 4000;
+
+const stepsOf = (pl: Play): unknown[] => (pl.steps ? (JSON.parse(pl.steps) as unknown[]) : []);
+function started(r: ReturnType<typeof roundsFor>[number], pl: Play): StartedRound {
+	const m = maker(r.id);
+	return {
+		i: pl.i, id: r.id, endsAt: pl.ends_at, now: Date.now(), seconds: info(r.id).seconds + (pl.card === 'time' ? 15 : 0), puzzle: r.pub, card: pl.card,
+		hint: pl.card === 'hint' ? (m.hint?.(r.secret, r.pub) ?? 'Trust your first instinct.') : undefined,
+		peeks: pl.card === 'peek' ? 3 - pl.peeks : undefined,
+		retry: pl.first ? { base: (JSON.parse(pl.first) as { s: Scored }).s.base, waiting: pl.ends_at < Date.now() } : undefined,
+		steps: m.step ? stepsOf(pl) : undefined
+	};
+}
+/** `quiet`: this player can't listen, so a round that has to be heard is swapped for its quiet one. */
+export function start(p: Player, i: number, day: string, quiet = false): StartedRound | { again: RoundResult } {
+	if (day !== dayNow()) no('A new stack has started. Reload to play it.');
+	const rounds = roundsFor(day), plays = playsOf(day, p.id);
+	const had = plays.find((x) => x.i === i);
+	if (had?.done_at) return { again: resultOf(roundOf(had).id, had, day, p.id) };
+	if (had) return started(roundOf(had), had);
+	if (i !== plays.filter((x) => x.done_at).length || i >= PER_DAY || plays.some((x) => !x.done_at)) no('Rounds are played in order.');
+	const now = Date.now(), swap = quiet && !!rounds[i].quiet, r = swap ? rounds[i].quiet! : rounds[i];
+	db().transaction(() => {
+		db().prepare('INSERT OR IGNORE INTO bs_runs (day, player, started_at) VALUES (?, ?, ?)').run(day, p.id, now);
+		db().prepare('INSERT OR IGNORE INTO bs_plays (day, player, i, started_at, ends_at, quiet) VALUES (?, ?, ?, ?, ?, ?)').run(day, p.id, i, now, now + INTRO + info(r.id).seconds * 1000, swap ? 1 : 0);
+	})();
+	return started(r, openPlay(p, i, day));
+}
+function openPlay(p: Player, i: number, day: string): Play {
+	// (A round begun just before midnight can still be finished just after.)
+	if (day !== dayNow() && day !== addDays(dayNow(), -1)) no('That day is over.');
+	const pl = playsOf(day, p.id).find((x) => x.i === i);
+	if (!pl) throw new Refused('Start the round first.');
+	if (pl.done_at) throw new Refused('That round is finished.');
+	return pl;
+}
+const crowdOf = (day: string, i: number): Crowd => {
+	const total = (db().prepare('SELECT COALESCE(SUM(n), 0) n FROM bs_crowd WHERE day = ? AND i = ?').get(day, i) as { n: number }).n;
+	const q = db().prepare('SELECT n FROM bs_crowd WHERE day = ? AND i = ? AND key = ?');
+	return { total, count: (k) => (q.get(day, i, k) as { n: number } | undefined)?.n ?? 0 };
+};
+
+function finishRound(p: Player, pl: Play, s: Scored, left: number): RoundResult {
+	const d = db(), id = roundOf(pl).id;
+	const speed = s.noSpeed || s.base < 40 ? 0 : Math.round(s.base * 0.1 * left);
+	const worth = (pl.i === PER_DAY - 1 ? CAPSTONE_WORTH : 1) * (pl.card === 'double' ? 2 : 1);
+	d.transaction(() => {
+		d.prepare('UPDATE bs_plays SET done_at = ?, base = ?, speed = ?, score = ?, left_frac = ?, lat = ?, lon = ?, detail = ? WHERE day = ? AND player = ? AND i = ?').run(
+			Date.now(), s.base, speed, Math.round((s.base + speed) * worth), left, s.pin?.[0] ?? null, s.pin?.[1] ?? null, JSON.stringify({ you: s.you, best: s.best, note: s.note, reveal: s.reveal }), pl.day, p.id, pl.i
+		);
+		if (s.crowdKey) d.prepare('INSERT INTO bs_crowd (day, i, key, n) VALUES (?, ?, ?, 1) ON CONFLICT(day, i, key) DO UPDATE SET n = n + 1').run(pl.day, pl.i, s.crowdKey.slice(0, 40));
+		if (pl.card === 'pass') return;
+		const full = s.base >= 100;
+		const won = [s.badge, full && 'perfect', full && pl.i === PER_DAY - 1 && 'capstone', full && info(id).family === 'logic' && 'logic', s.base >= 90 && left > 0.5 && !s.noSpeed && 'quick'];
+		for (const b of won) if (b && b in BADGES) badge(p.id, b, pl.day);
+	})();
+	return resultOf(id, playsOf(pl.day, p.id).find((x) => x.i === pl.i)!, pl.day, p.id);
+}
+
+export type Answered = { result: RoundResult; next?: RoundId; finish?: FinishInfo } | { retry: { base: number; you: string } };
+export function answer(p: Player, i: number, day: string, value: unknown, keep = false): Answered {
+	const pl = openPlay(p, i, day), r = roundOf(pl);
+	const now = Date.now();
+	const left = Math.max(0, Math.min(1, (pl.ends_at - now) / (info(r.id).seconds * 1000)));
+	const first = pl.first ? (JSON.parse(pl.first) as { s: Scored; left: number }) : null;
+	let s: Scored, frac = left;
+	if (first && keep) {
+		s = first.s;
+		frac = first.left;
+	} else {
+		// Far too late (the page was closed, say): nothing was answered.
+		const late = now > pl.ends_at + GRACE;
+		s = maker(r.id).score(r.secret, late ? undefined : value, { left, crowd: crowdOf(day, i), pub: r.pub, steps: stepsOf(pl) });
+		if (pl.card === 'second' && !first && s.base < 100 && !late) {
+			db().prepare('UPDATE bs_plays SET first = ?, ends_at = ? WHERE day = ? AND player = ? AND i = ?').run(JSON.stringify({ s, left }), now, day, p.id, i);
+			return { retry: { base: s.base, you: s.you } };
+		}
+		if (first && first.s.base >= s.base) {
+			s = { ...first.s, note: 'Your first try was the better one.' };
+			frac = first.left;
+		}
+	}
+	const result = finishRound(p, pl, s, frac);
+	return { result, next: roundsFor(day)[i + 1]?.id, finish: i === PER_DAY - 1 ? finishDay(p, day) : undefined };
+}
+/** One guess, in a round played a guess at a time. */
+export function step(p: Player, i: number, day: string, input: unknown): { step: unknown } {
+	const pl = openPlay(p, i, day), r = roundOf(pl), m = maker(r.id);
+	if (!m.step) throw new Refused('That round isn’t played that way.');
+	if (Date.now() > pl.ends_at + 1500) throw new Refused('Time’s up.');
+	const past = stepsOf(pl), got = m.step(r.secret, past, input);
+	if ('error' in got) throw new Refused(got.error);
+	db().prepare('UPDATE bs_plays SET steps = ? WHERE day = ? AND player = ? AND i = ?').run(JSON.stringify([...past, got.step]), day, p.id, i);
+	return got;
+}
+/** Second Chance: go again, with a fresh clock. */
+export function again(p: Player, i: number, day: string): StartedRound {
+	const pl = openPlay(p, i, day);
+	if (!pl.first) no('Nothing to try again.');
+	const r = roundOf(pl);
+	db().prepare('UPDATE bs_plays SET ends_at = ?, steps = NULL WHERE day = ? AND player = ? AND i = ?').run(Date.now() + 600 + info(r.id).seconds * 1000, day, p.id, i);
+	return started(r, openPlay(p, i, day));
+}
+
+function finishDay(p: Player, day: string): FinishInfo {
+	const d = db();
+	const plays = playsOf(day, p.id);
+	const total = plays.reduce((a, x) => a + (x.score ?? 0), 0);
+	let out!: FinishInfo;
+	d.transaction(() => {
+		d.prepare('UPDATE bs_runs SET finished_at = ?, total = ? WHERE day = ? AND player = ?').run(Date.now(), total, day, p.id);
+		joinLeague(p, day);
+		const { streak, shieldUsed } = keepStreak(getPlayer(p.id)!, day);
+		const xp = 60 + Math.round(total / 4) + Math.min(streak, 30) * 2;
+		d.prepare('UPDATE bs_players SET xp = xp + ? WHERE id = ?').run(xp, p.id);
+		const st = standing(day, total, p.id), run = runOf(day, p.id)!;
+		badge(p.id, 'first', day);
+		for (const [b, ok] of [
+			['streak7', streak >= 7], ['streak30', streak >= 30], ['streak100', streak >= 100], ['streak365', streak >= 365],
+			['fivehundred', total >= 500],
+			['three', plays.filter((x) => (x.base ?? 0) >= 95 && x.card !== 'pass').length >= 3],
+			['clean', st.topPct <= 10 && !run.card],
+			['a5', aStreak(p.id, day, st.grade) >= 5]
+		] as [string, boolean][]) if (ok) badge(p.id, b, day);
+		const past = d.prepare('SELECT day, i, quiet FROM bs_plays WHERE player = ? AND done_at IS NOT NULL ORDER BY day DESC LIMIT 60').all(p.id) as { day: string; i: number; quiet: number }[];
+		if (new Set(past.map((x) => info(roundOf(x).id).family)).size === 6) badge(p.id, 'allsix', day);
+		// Every day of the week played: an extra card in the next pack.
+		const week = weekOf(day);
+		const n = (d.prepare('SELECT COUNT(*) n FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL AND day >= ? AND day < ?').get(p.id, week, addDays(week, 7)) as { n: number }).n;
+		if (n === 7) d.prepare('UPDATE bs_players SET bonus = 1 WHERE id = ?').run(p.id);
+		const before = levelOf(p.xp).level, after = levelOf(p.xp + xp).level;
+		out = {
+			standing: st, xp, levelUp: after > before ? after : null, skin: SKINS.find((s) => s.level > before && s.level <= after)?.name ?? null, streak, shieldUsed,
+			badges: (d.prepare('SELECT badge FROM bs_badges WHERE player = ? AND day = ?').all(p.id, day) as { badge: string }[]).map((x) => x.badge).filter((b) => b !== 'epic')
+		};
+	})();
+	return out;
+}
+
+// ── Cards ──
+export function useCard(p: Player, i: number, day: string, cardId: number): { round?: StartedRound; result?: RoundResult; next?: RoundId; finish?: FinishInfo } {
+	const pl = openPlay(p, i, day), r = roundOf(pl);
+	if (runOf(day, p.id)?.card) no('One card a day. You’ve used today’s.');
+	if (pl.first || Date.now() > pl.ends_at) no('Too late for a card in this round.');
+	const card = db().prepare('SELECT id, kind FROM bs_cards WHERE id = ? AND player = ? AND used_day IS NULL').get(cardId, p.id) as Card | undefined;
+	if (!card) throw new Refused('You don’t have that card.');
+	if (card.kind === 'shield') no('Streak Shields work by themselves.');
+	if (card.kind === 'peek' && !maker(r.id).peek) no('Crowd Peek works in rounds where other players’ answers count.');
+	if (card.kind === 'hint' && !maker(r.id).hint) no('There’s no hint for this round.');
+	db().transaction(() => {
+		db().prepare('UPDATE bs_cards SET used_day = ? WHERE id = ?').run(day, card.id);
+		db().prepare('UPDATE bs_runs SET card = ? WHERE day = ? AND player = ?').run(card.kind, day, p.id);
+		db().prepare('UPDATE bs_plays SET card = ?, ends_at = ends_at + ? WHERE day = ? AND player = ? AND i = ?').run(card.kind, card.kind === 'time' ? 15000 : 0, day, p.id, i);
+	})();
+	const now = openPlay(p, i, day);
+	if (card.kind !== 'pass') return { round: started(r, now) };
+	const best = maker(r.id).score(r.secret, undefined, { left: 0, crowd: crowdOf(day, i), pub: r.pub });
+	const result = finishRound(p, now, { base: 100, you: 'Free Pass', best: best.best, reveal: best.reveal, noSpeed: true }, 0);
+	return { result, next: roundsFor(day)[i + 1]?.id, finish: i === PER_DAY - 1 ? finishDay(p, day) : undefined };
+}
+export function peek(p: Player, i: number, day: string, typed: string): { ok: boolean; text: string; left: number } {
+	const pl = openPlay(p, i, day), r = roundOf(pl), m = maker(r.id);
+	if (pl.card !== 'peek' || !m.peek) throw new Refused('You need a Crowd Peek card for that.');
+	if (pl.peeks >= 3) throw new Refused('All three checks are used.');
+	db().prepare('UPDATE bs_plays SET peeks = peeks + 1 WHERE day = ? AND player = ? AND i = ?').run(day, p.id, i);
+	return { ...m.peek(r.secret, typed.slice(0, 60), crowdOf(day, i)), left: 2 - pl.peeks };
+}
+
+/** Open this week's pack: three cards (four after a full week). More than a hand holds turn into XP. */
+export function openPack(p: Player): { cards: { kind: CardId; kept: boolean }[]; xp: number } {
+	const d = db(), day = dayNow(), week = weekOf(day);
+	return d.transaction(() => {
+		const opened = d.prepare('INSERT OR IGNORE INTO bs_packs (player, week, opened_at) VALUES (?, ?, ?)').run(p.id, week, Date.now());
+		if (!opened.changes) no('You’ve opened this week’s pack. The next one arrives on Monday.');
+		let room = HAND_MAX - handOf(p.id).length, xp = 0;
+		// No two the same in a pack.
+		const left = Object.entries(CARDS) as [CardId, (typeof CARDS)[CardId]][];
+		const cards = Array.from({ length: PACK_SIZE + Math.min(1, p.bonus) }, () => {
+			let x = crypto.randomInt(left.reduce((a, [, c]) => a + c.odds, 0) * 1000) / 1000;
+			const [[kind]] = left.splice(left.findIndex(([, c]) => (x -= c.odds) < 0), 1);
+			const kept = room-- > 0;
+			if (kept) d.prepare('INSERT INTO bs_cards (player, kind, got_at) VALUES (?, ?, ?)').run(p.id, kind, Date.now());
+			else xp += 40;
+			if (kind === 'pass') badge(p.id, 'epic', day);
+			return { kind, kept };
+		});
+		d.prepare('UPDATE bs_players SET bonus = 0, xp = xp + ? WHERE id = ?').run(xp, p.id);
+		return { cards, xp };
+	})();
+}
+
+// ── Boards, friends and the profile ──
+export interface Row { name: string; you: boolean; rank: number; total: number; grade?: string; card?: boolean; days?: number; move?: 'up' | 'down' | null; hidden?: boolean; streak?: number }
+export function boards(p: Player) {
+	tidy();
+	const day = dayNow(), week = weekOf(day), d = db();
+	const who = (id: string) => nameOf(getPlayer(id) ?? { id, user_id: null });
+	const ahead = d.prepare('SELECT COUNT(*) n FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL AND total > ?');
+	const list = d.prepare('SELECT r.player, r.total, r.card FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.day = ? AND r.finished_at IS NOT NULL AND p.user_id IS NOT NULL ORDER BY r.total DESC, r.finished_at LIMIT 50').all(day) as { player: string; total: number; card: string | null }[];
+	const todayRows = list.map((r): Row => ({ name: who(r.player), you: r.player === p.id, rank: 1 + (ahead.get(day, r.total) as { n: number }).n, total: r.total, grade: standing(day, r.total, r.player).grade, card: !!r.card }));
+	const mine = d.prepare('SELECT tier, grp FROM bs_leagues WHERE week = ? AND player = ?').get(week, p.id) as { tier: number; grp: number } | undefined;
+	let league = null;
+	if (mine) {
+		const t = table(week, mine.tier, mine.grp), m = moves(t.length);
+		const up = mine.tier < LEAGUES.length - 1 ? m.up : 0, down = mine.tier > 0 ? m.down : 0;
+		league = { name: LEAGUES[mine.tier], tier: mine.tier, up, down, endsAt: Date.parse(addDays(week, 7)), rows: t.map((r, k): Row => ({ name: who(r.player), you: r.player === p.id, rank: k + 1, total: r.points, days: r.days, move: k < up ? 'up' : k >= t.length - down ? 'down' : null })) };
+	}
+	// All time: average finish (how far up the curve), for players with at least a week of days.
+	const all = (d.prepare('SELECT r.player, AVG(100 - r.top_pct) pct, COUNT(*) days FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.top_pct IS NOT NULL AND p.user_id IS NOT NULL GROUP BY r.player HAVING days >= 7 ORDER BY pct DESC LIMIT 50').all() as { player: string; pct: number; days: number }[]).map((r, k): Row => ({ name: who(r.player), you: r.player === p.id, rank: k + 1, total: Math.round(r.pct), days: r.days }));
+	const done = !!runOf(day, p.id)?.finished_at;
+	const friends: Row[] = !p.user_id
+		? []
+		: [p.id, ...(d.prepare('SELECT b FROM bs_friends WHERE a = ?').all(p.id) as { b: string }[]).map((x) => x.b)]
+				.map((id): Row => {
+					const run = runOf(day, id), show = !!run?.finished_at && done;
+					return { name: who(id), you: id === p.id, rank: 0, total: show ? run!.total! : 0, grade: show ? standing(day, run!.total!, id).grade : undefined, hidden: !!run?.finished_at && !done, streak: streakNow(getPlayer(id)!, day).streak };
+				})
+				.sort((a, b) => b.total - a.total || b.streak! - a.streak!)
+				.map((r, k) => ({ ...r, rank: k + 1 }));
+	return { today: todayRows, players: playersToday(day), league, all, friends, code: p.user_id ? codeFor(p) : null, done };
+}
+function codeFor(p: Player): string {
+	if (p.code) return p.code;
+	const ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+	for (;;) {
+		const code = Array.from({ length: 6 }, () => ABC[crypto.randomInt(ABC.length)]).join('');
+		if (db().prepare('UPDATE OR IGNORE bs_players SET code = ? WHERE id = ? AND code IS NULL').run(code, p.id).changes) return code;
+		const now = getPlayer(p.id)?.code;
+		if (now) return now;
+	}
+}
+export function addFriend(p: Player, code: string): { name: string } {
+	if (!p.user_id) no('Log in to add friends.');
+	const f = db().prepare('SELECT * FROM bs_players WHERE code = ?').get(code.trim().toUpperCase()) as Player | undefined;
+	if (!f) throw new Refused('No player has that code. Check it and try again.');
+	if (f.id === p.id) no('That’s your own code. Send it to a friend.');
+	if ((db().prepare('SELECT COUNT(*) n FROM bs_friends WHERE a = ?').get(p.id) as { n: number }).n >= 100) no('That’s the most friends a list can hold.');
+	const add = db().prepare('INSERT OR IGNORE INTO bs_friends (a, b) VALUES (?, ?)');
+	add.run(p.id, f.id);
+	add.run(f.id, p.id);
+	return { name: nameOf(f) };
+}
+export function profile(p: Player) {
+	tidy();
+	const d = db(), day = dayNow();
+	const plays = d.prepare('SELECT day, i, base, quiet FROM bs_plays WHERE player = ? AND done_at IS NOT NULL AND day >= ?').all(p.id, addDays(day, -90)) as { day: string; i: number; base: number; quiet: number }[];
+	const fam = new Map<string, number[]>(), kind = new Map<RoundId, number[]>();
+	for (const x of plays) {
+		const id = roundOf(x).id;
+		if (!(id in ROUNDS)) continue;
+		fam.set(info(id).family, [...(fam.get(info(id).family) ?? []), x.base]);
+		kind.set(id, [...(kind.get(id) ?? []), x.base]);
+	}
+	const avg = (a: number[]) => Math.round(a.reduce((s, v) => s + v, 0) / a.length);
+	const runs = d.prepare('SELECT day, total, grade FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL ORDER BY day DESC LIMIT 120').all(p.id) as { day: string; total: number; grade: string | null }[];
+	return {
+		families: Object.fromEntries([...fam].map(([k, v]) => [k, { avg: avg(v), n: v.length }])),
+		kinds: [...kind].map(([id, v]) => ({ id, avg: avg(v), n: v.length })).sort((a, b) => b.avg - a.avg),
+		days: runs.map((r) => ({ day: r.day, total: r.total, grade: r.grade ?? standing(r.day, r.total, p.id).grade })),
+		badges: d.prepare('SELECT badge, day FROM bs_badges WHERE player = ? ORDER BY day').all(p.id) as { badge: string; day: string }[],
+		bestTotal: Math.max(0, ...runs.map((r) => r.total)),
+		day
+	};
+}
+export function setSkin(p: Player, id: string) {
+	const s = SKINS.find((x) => x.id === id);
+	if (!s || s.level > levelOf(p.xp).level) no('That look isn’t unlocked yet.');
+	db().prepare('UPDATE bs_players SET skin = ? WHERE id = ?').run(id, p.id);
+}
+/** May this player have this picture or recording? Only while (or after) playing its round today. */
+export function mayPic(p: Player, id: string): boolean {
+	return playsOf(dayNow(), p.id).some((x) => {
+		const pub = roundOf(x).pub as { pic?: string; items?: { pic?: string; clip?: string }[] };
+		return pub.pic === id || !!pub.items?.some?.((it) => it.pic === id || it.clip === id);
+	});
+}
+
+// ── Trying out any round (while developing only) ──
+export const bench = {
+	start(id: RoundId, seed: string): StartedRound {
+		const r = sample(id, seed), now = Date.now();
+		return { i: 0, id, endsAt: now + INTRO + info(id).seconds * 1000, now, seconds: info(id).seconds, puzzle: r.pub, card: null };
+	},
+	hint(id: RoundId, seed: string): string {
+		const r = sample(id, seed);
+		return maker(id).hint?.(r.secret, r.pub) ?? 'Trust your first instinct.';
+	},
+	/** (Nothing is kept here, so the page sends its earlier guesses along.) */
+	steps(id: RoundId, seed: string, guesses: unknown[]): unknown[] {
+		const r = sample(id, seed), out: unknown[] = [];
+		for (const g of guesses.slice(0, 10)) {
+			const got = maker(id).step?.(r.secret, out, g) ?? { error: 'That round isn’t played that way.' };
+			if ('error' in got) throw new Refused(got.error);
+			out.push(got.step);
+		}
+		return out;
+	},
+	answer(id: RoundId, seed: string, value: unknown, left: number): RoundResult {
+		const r = sample(id, seed), m = maker(id);
+		const steps = m.step ? bench.steps(id, seed, Array.isArray(value) ? value : []) : undefined;
+		const s = m.score(r.secret, value, { left, crowd: { total: 0, count: () => 0 }, pub: r.pub, steps });
+		const speed = s.noSpeed || s.base < 40 ? 0 : Math.round(s.base * 0.1 * left);
+		return { i: 0, id, base: s.base, speed, score: s.base + speed, card: null, you: s.you, best: s.best, note: s.note, reveal: s.reveal, beat: Math.round(100 * below(s.base, 56, 29)), crowd: info(id).ui === 'pin' ? { pins: [], total: 0 } : undefined };
+	}
+};

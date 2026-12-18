@@ -336,7 +336,7 @@
 <svelte:window onkeydown={onKeyDown} onkeyup={onKeyUp} onblur={releaseAll} />
 
 <section class="stage">
-	<div class="screen" class:ui={!!spec.ui} class:wide={!!spec.ui && !!spec.touch.landscape} style="--w: {spec.w}; --h: {spec.h}; --accent: {spec.accent}">
+	<div class="screen" class:ui={!!spec.ui} class:wide={!!spec.ui && !!spec.touch.landscape} class:upright={!!spec.upright} style="--w: {spec.w}; --h: {spec.h}; --accent: {spec.accent}">
 		{#if spec.ui}
 			{#if Ui}<Ui active={playing} onquit={() => onquit?.()} loggedIn={!!session.user} />{/if}
 		{:else}
@@ -370,7 +370,7 @@
 	{:else if touch && status === 'running' && active}
 		<TouchControls spec={spec.touch} {gestures} disabled={disabled ? disabled.split(' ') : []} hidden={hiddenButtons ? hiddenButtons.split(' ') : []} press={touchPress} release={touchRelease} />
 	{/if}
-	<ul class="help" class:hidden={touch} aria-label="Controls">
+	<ul class="help" class:hidden={touch || !spec.help.length} aria-label="Controls">
 		{#each spec.help as h (h.label)}
 			<li>{#each h.keys as k (k)}<kbd>{k}</kbd>{/each} {h.label}</li>
 		{/each}
@@ -404,6 +404,11 @@
 		height: min(calc(var(--h) * 1px), calc(100vh - 110px));
 		aspect-ratio: auto;
 		background: #07121c;
+	}
+	/* …except one shaped like a phone, which stays that shape (and fits it by scaling what's inside). */
+	.screen.ui.upright {
+		width: min(calc(var(--w) * 1px), calc(100vw - 72px), calc((100vh - 78px) * var(--w) / var(--h)));
+		height: min(calc(var(--h) * 1px), calc(100vh - 78px), calc((100vw - 72px) * var(--h) / var(--w)));
 	}
 	canvas {
 		touch-action: none;
@@ -443,7 +448,8 @@
 			border-left: none;
 			border-right: none;
 		}
-		.screen.ui {
+		.screen.ui,
+		.screen.ui.upright {
 			width: 100vw;
 			height: calc(100svh - 58px);
 			border: none;

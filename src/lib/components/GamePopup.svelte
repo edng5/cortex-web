@@ -227,6 +227,20 @@
 	.game[hidden] {
 		display: none;
 	}
+	/* A phone-shaped game (Brainstack): slim edges, so it can be as tall as the window allows. */
+	@media (pointer: fine) {
+		.backdrop:has(:global(.screen.upright)) {
+			padding: 8px;
+		}
+		.card:not(.menu):has(:global(.screen.upright)) {
+			padding: 46px 10px 10px;
+			max-height: calc(100vh - 16px);
+		}
+		.card:has(:global(.screen.upright)) .close,
+		.card:has(:global(.screen.upright)) .sound {
+			top: 6px;
+		}
+	}
 	/* Board Room's switch: top left, across from the ✕. */
 	.switch {
 		position: absolute;

@@ -22,7 +22,8 @@
 		fourrow: 'Polishing the discs',
 		ispy: 'Hiding things',
 		checkup: 'Lacing up',
-		foosball: 'Oiling the rods'
+		foosball: 'Oiling the rods',
+		brainstack: 'Stacking today’s puzzles'
 	};
 </script>
 
@@ -73,6 +74,10 @@
 			<span class="cu-floor"></span>
 			<span class="cu-hoop"><span class="cu-board"></span><span class="cu-rim"></span><span class="cu-net"></span></span>
 			<span class="cu-ball"></span>
+		{:else if spec.id === 'brainstack'}
+			{#each ['#37d688', '#ff6f5e', '#45a3ff', '#ff7dc0', '#b98aff'] as c, i (c)}
+				<span class="bk" style="--c: {c}; --i: {i}; width: {[46, 40, 34, 27, 18][i]}%"></span>
+			{/each}
 		{:else if spec.id === 'foosball'}
 			{#each [18, 50, 82] as x, i (x)}
 				<span class="rr-rod" style="left: {x}%"></span>
@@ -99,6 +104,34 @@
 </div>
 
 <style>
+	/* Brainstack: blocks land on each other, then it starts again. */
+	.bk {
+		position: absolute;
+		left: 50%;
+		bottom: calc(10% + var(--i) * 16%);
+		height: 14%;
+		translate: -50% 0;
+		border-radius: 7px;
+		background: var(--c);
+		animation: bk 2.4s cubic-bezier(0.3, 0, 0.5, 1) infinite both;
+		animation-delay: calc(var(--i) * 0.2s);
+	}
+	@keyframes bk {
+		0% {
+			transform: translateY(-120px);
+			opacity: 0;
+		}
+		14%,
+		78% {
+			transform: none;
+			opacity: 1;
+		}
+		90%,
+		100% {
+			transform: none;
+			opacity: 0;
+		}
+	}
 	.load {
 		position: absolute;
 		inset: 0;

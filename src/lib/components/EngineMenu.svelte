@@ -4,6 +4,7 @@
   logo) where players log in for the leaderboards and online play, and choose the name shown. Used on the left of the E.Ngine Games node (desktop) and in the games pop-up.
 -->
 <script lang="ts">
+	import { dev } from '$app/environment';
 	import { GAMES, type GameId } from '$lib/games/registry';
 	import { session } from '$lib/session.svelte';
 	import MonthlyBoard from './MonthlyBoard.svelte';
@@ -12,7 +13,11 @@
 
 	/** The menu's buttons. */
 	const TILES = GAMES.filter((g) => !g.hidden);
-	const open = (id: GameId) => onpick(id);
+	/** Games still to come are on show but don't open (except while developing them). */
+	const waiting = (id: GameId) => !dev && !!TILES.find((g) => g.id === id)?.soon;
+	const open = (id: GameId) => {
+		if (!waiting(id)) onpick(id);
+	};
 
 	/** The game previewed (pointed at or focused). */
 	let shown = $state<GameId>(TILES[0].id);
@@ -116,7 +121,11 @@
 					<p class="blurb" class:shown={g.id === shown}><strong>{g.title}.</strong> {g.blurb}</p>
 				{/each}
 			</div>
-			<button class="play" onclick={() => open(preview.id)}>Play {preview.title}</button>
+			{#if waiting(preview.id)}
+				<span class="play waiting">Coming soon</span>
+			{:else}
+				<button class="play" onclick={() => open(preview.id)}>{preview.soon ? 'Try' : 'Play'} {preview.title}</button>
+			{/if}
 		</div>
 		{#each [1, 2] as r (r)}
 			<ul class="row-games">
@@ -125,6 +134,8 @@
 						<button
 							class="game"
 							class:on={shown === g.id}
+							class:awaited={waiting(g.id)}
+							aria-disabled={waiting(g.id)}
 							style="--accent: {g.accent}"
 							onpointerenter={() => (shown = g.id)}
 							onfocus={() => (shown = g.id)}
@@ -133,7 +144,7 @@
 							<img src={g.icon} alt="" width="44" height="44" />
 							<span class="text">
 								<span class="title">{g.title}</span>
-								<span class="line">{g.tagline}</span>
+								<span class="line">{g.soon ? 'Coming soon' : g.tagline}</span>
 							</span>
 						</button>
 					</li>
@@ -348,6 +359,16 @@
 		cursor: default;
 		border-style: dashed;
 		opacity: 0.75;
+	}
+	/* A named game that isn't out yet. */
+	.game.awaited {
+		cursor: default;
+	}
+	.play.waiting {
+		background: none;
+		border: 1px dashed var(--accent);
+		color: var(--accent);
+		cursor: default;
 	}
 	.mystery {
 		flex: none;

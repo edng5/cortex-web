@@ -1,0 +1,471 @@
+[
+	{
+		"id": "labb6ac992f",
+		"name": "Apple",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Apple_logo_black.svg"
+	},
+	{
+		"id": "l77d05f437b",
+		"name": "Microsoft",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Microsoft_logo.svg"
+	},
+	{
+		"id": "l20d99fbdbd",
+		"name": "Google",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Google_Favicon_2025.svg"
+	},
+	{
+		"id": "l6fe830316a",
+		"name": "Mastercard",
+		"kind": "money",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Mastercard_2019_logo.svg"
+	},
+	{
+		"id": "lb2ef2d8c7c",
+		"name": "Target",
+		"kind": "shop",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Target_Corporation_logo_(vector).svg"
+	},
+	{
+		"id": "lb31572574e",
+		"name": "Adidas",
+		"kind": "sport",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Adidas_Logo.svg"
+	},
+	{
+		"id": "l123d4b5d81",
+		"name": "Nike",
+		"kind": "sport",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Logo_NIKE.svg"
+	},
+	{
+		"id": "ledfa26080e",
+		"name": "Under Armour",
+		"kind": "sport",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Under_armour_logo.svg"
+	},
+	{
+		"id": "l0ac49d1376",
+		"name": "Reebok",
+		"kind": "sport",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Reebok_logo19.png"
+	},
+	{
+		"id": "l45d6c63bdb",
+		"name": "Audi",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Audi-Logo_2016.svg"
+	},
+	{
+		"id": "l29592bb1ef",
+		"name": "Mercedes-Benz",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Mercedes-Benz_Star_2022.svg"
+	},
+	{
+		"id": "l023a45877f",
+		"name": "Mitsubishi",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Mitsubishi_logo.svg"
+	},
+	{
+		"id": "lbf33a9f4d0",
+		"name": "Volkswagen",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Volkswagen_logo_2019.svg"
+	},
+	{
+		"id": "l071b624a47",
+		"name": "Toyota",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Toyota_carlogo.svg"
+	},
+	{
+		"id": "l6dba32ea84",
+		"name": "Honda",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Honda.svg"
+	},
+	{
+		"id": "l42177f534e",
+		"name": "Hyundai",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Hyundai_Motor_Company_logo.svg"
+	},
+	{
+		"id": "l7efe54469d",
+		"name": "Tesla",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Tesla_T_symbol.svg"
+	},
+	{
+		"id": "l3fe132689d",
+		"name": "Renault",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Renault_2021.svg"
+	},
+	{
+		"id": "l5396b627b8",
+		"name": "Citroën",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Citroen_2016_logo.svg"
+	},
+	{
+		"id": "l3a70696fac",
+		"name": "Opel",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Opel-Logo_2017.svg"
+	},
+	{
+		"id": "ld554832707",
+		"name": "Mazda",
+		"kind": "car",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Mazda_logo_2024_(vertical).svg"
+	},
+	{
+		"id": "l60b8fee38d",
+		"name": "Twitter",
+		"kind": "app",
+		"lic": "Apache License 2.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Logo_of_Twitter.svg"
+	},
+	{
+		"id": "l9bb69f66e9",
+		"name": "Facebook",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:2023_Facebook_icon.svg"
+	},
+	{
+		"id": "la3a3f83b16",
+		"name": "Instagram",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Instagram_logo_2022.svg"
+	},
+	{
+		"id": "l327c67b49b",
+		"name": "YouTube",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:YouTube_full-color_icon_(2017).svg"
+	},
+	{
+		"id": "lbd63e86bb5",
+		"name": "Spotify",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Spotify_logo_without_text.svg"
+	},
+	{
+		"id": "l07ec0bcbc5",
+		"name": "WhatsApp",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:WhatsApp.svg"
+	},
+	{
+		"id": "l11b441df91",
+		"name": "LinkedIn",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:LinkedIn_icon.svg"
+	},
+	{
+		"id": "lf96930cab0",
+		"name": "Pinterest",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Pinterest-logo.png"
+	},
+	{
+		"id": "ld69d6e29f8",
+		"name": "TikTok",
+		"kind": "app",
+		"lic": "CC0",
+		"page": "https://commons.wikimedia.org/wiki/File:Tiktok_icon.svg"
+	},
+	{
+		"id": "l1c5d77a3d6",
+		"name": "Skype",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Skype_logo_(2019%E2%80%93present).svg"
+	},
+	{
+		"id": "leda274b3aa",
+		"name": "Telegram",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Telegram_2019_Logo.svg"
+	},
+	{
+		"id": "ldbad32ac59",
+		"name": "Dropbox",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Dropbox_Icon.svg"
+	},
+	{
+		"id": "l0d8af46808",
+		"name": "Slack",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Slack_icon_2019.svg"
+	},
+	{
+		"id": "l60923cc036",
+		"name": "Airbnb",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Airbnb_Logo_B%C3%A9lo.svg"
+	},
+	{
+		"id": "lfe8b06f275",
+		"name": "Twitch",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Twitch_Glitch_Logo_Purple.svg"
+	},
+	{
+		"id": "l50d148c796",
+		"name": "Android",
+		"kind": "tech",
+		"lic": "CC BY 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Android_robot.svg"
+	},
+	{
+		"id": "ld8d3d8ed1e",
+		"name": "Bluetooth",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Bluetooth.svg"
+	},
+	{
+		"id": "l359979af53",
+		"name": "Firefox",
+		"kind": "tech",
+		"lic": "MPL 2",
+		"page": "https://commons.wikimedia.org/wiki/File:Firefox_logo,_2019.svg"
+	},
+	{
+		"id": "l3f97b645ea",
+		"name": "Chrome",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Google_Chrome_icon_(February_2022).svg"
+	},
+	{
+		"id": "l2d596a8a1a",
+		"name": "Microsoft Edge",
+		"kind": "tech",
+		"lic": "MIT",
+		"page": "https://commons.wikimedia.org/wiki/File:Microsoft_Edge_logo_(2019).svg"
+	},
+	{
+		"id": "l5b25394bd6",
+		"name": "Windows",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Windows_logo_-_2021.svg"
+	},
+	{
+		"id": "l0abe9eddea",
+		"name": "Linux",
+		"kind": "tech",
+		"lic": "Attribution",
+		"page": "https://commons.wikimedia.org/wiki/File:Tux.svg"
+	},
+	{
+		"id": "l56b00b75fa",
+		"name": "Netflix",
+		"kind": "screen",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Netflix_2016_N_logo.svg"
+	},
+	{
+		"id": "l3e198004c5",
+		"name": "NBC",
+		"kind": "screen",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:NBC_Peacock_1986.svg"
+	},
+	{
+		"id": "l1032311953",
+		"name": "McDonald’s",
+		"kind": "food",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:McDonald%27s_Golden_Arches.svg"
+	},
+	{
+		"id": "l02e6645d97",
+		"name": "Pepsi",
+		"kind": "food",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Pepsi_logo_2014.svg"
+	},
+	{
+		"id": "le4438948bb",
+		"name": "Olympic Games",
+		"kind": "sport",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Olympic_rings_without_rims.svg"
+	},
+	{
+		"id": "l0429945e15",
+		"name": "PlayStation",
+		"kind": "game",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Playstation_logo_colour.svg"
+	},
+	{
+		"id": "la55f76c686",
+		"name": "Xbox",
+		"kind": "game",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Xbox_one_logo.svg"
+	},
+	{
+		"id": "ld62dbe026e",
+		"name": "Nintendo Switch",
+		"kind": "game",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Nintendo_Switch_Logo.svg"
+	},
+	{
+		"id": "ld4aa3658dc",
+		"name": "Steam",
+		"kind": "game",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Steam_icon_logo.svg"
+	},
+	{
+		"id": "la31ae0fbc0",
+		"name": "Atari",
+		"kind": "game",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Atari_Official_2012_Logo.svg"
+	},
+	{
+		"id": "l86b3613b7a",
+		"name": "Unity",
+		"kind": "game",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Unity_2021.svg"
+	},
+	{
+		"id": "l908370ec14",
+		"name": "GitHub",
+		"kind": "tech",
+		"lic": "CC BY 4.0",
+		"page": "https://commons.wikimedia.org/wiki/File:GitHub_Invertocat_Logo.svg"
+	},
+	{
+		"id": "la3dc191e21",
+		"name": "Versace",
+		"kind": "fashion",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Versace-3.svg"
+	},
+	{
+		"id": "l021526e4a3",
+		"name": "Bitcoin",
+		"kind": "money",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Bitcoin.svg"
+	},
+	{
+		"id": "l4d9a8d01ea",
+		"name": "PayPal",
+		"kind": "money",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:PayPal_Logo_Icon_2014.svg"
+	},
+	{
+		"id": "l1cdfa4ace9",
+		"name": "Deutsche Bank",
+		"kind": "money",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Deutsche_Bank_logo_without_wordmark.svg"
+	},
+	{
+		"id": "l00f912f459",
+		"name": "HSBC",
+		"kind": "money",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:HSBC_logo_(2018).svg"
+	},
+	{
+		"id": "l973255ce57",
+		"name": "Amazon",
+		"kind": "shop",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Amazon_icon.svg"
+	},
+	{
+		"id": "lae94ac15f2",
+		"name": "Gmail",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Gmail_icon_(2020).svg"
+	},
+	{
+		"id": "lcd730941de",
+		"name": "Google Drive",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Google_Drive_icon_(2020).svg"
+	},
+	{
+		"id": "l0a3566ef7c",
+		"name": "Google Maps",
+		"kind": "app",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Google_Maps_icon_(2020).svg"
+	},
+	{
+		"id": "lf90284b05c",
+		"name": "Lufthansa",
+		"kind": "travel",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Lufthansa_Logo_2018.svg"
+	},
+	{
+		"id": "l619ec3931d",
+		"name": "Python",
+		"kind": "tech",
+		"lic": "Public domain",
+		"page": "https://commons.wikimedia.org/wiki/File:Python-logo-notext.svg"
+	},
+	{
+		"id": "l1b99386670",
+		"name": "Wikipedia",
+		"kind": "tech",
+		"lic": "CC BY-SA 3.0",
+		"page": "https://commons.wikimedia.org/wiki/File:Wikipedia-logo-v2.svg"
+	}
+]

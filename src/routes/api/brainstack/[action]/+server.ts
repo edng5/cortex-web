@@ -1,0 +1,83 @@
+// Brainstack's API: GET today, boards, profile, pic?id=…, clip?id=…; POST start, answer, again, step, card, peek,
+// pack, skin, friend (and, while developing, bench). Open only on a development server until the
+// game launches: set BRAINSTACK_OPEN=1 to open it on the live site.
+import fs from 'node:fs';
+import path from 'node:path';
+import { error, json } from '@sveltejs/kit';
+import { dev } from '$app/environment';
+import { env } from '$env/dynamic/private';
+import { ROUNDS, type RoundId } from '$lib/games/brainstack/types';
+import { rateLimit } from '$lib/server/ratelimit';
+import { Refused, addFriend, again, answer, bench, boards, mayPic, openPack, peek, playerFor, profile, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { picIds } from '$lib/server/brainstack/rounds/places';
+import { logoIds } from '$lib/server/brainstack/rounds/quiz';
+import { clipIds } from '$lib/server/brainstack/rounds/sound';
+import type { RequestHandler } from './$types';
+
+const open = () => dev || env.BRAINSTACK_OPEN === '1';
+const tell = (err: unknown): never => {
+	if (err instanceof Refused) error(400, err.message);
+	throw err;
+};
+
+export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
+	if (!open()) error(404, 'Brainstack is coming soon.');
+	const p = playerFor(locals.user, locals.visitorId, false);
+	if (params.action === 'pic' || params.action === 'clip') {
+		const id = url.searchParams.get('id') ?? '', sound = params.action === 'clip';
+		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id)) || !(dev || mayPic(p, id))) error(404, 'Nothing by that name.');
+		const file = path.resolve(process.cwd(), 'data/brainstack', sound ? `sounds/${id}.mp3` : `pics/${id}.jpg`);
+		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: { 'content-type': sound ? 'audio/mpeg' : 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
+	}
+	setHeaders({ 'cache-control': 'no-store' });
+	if (params.action === 'today') return json(today(p));
+	if (params.action === 'boards') return json(boards(p));
+	if (params.action === 'profile') return json(profile(p));
+	error(404, 'Not found.');
+};
+
+export const POST: RequestHandler = async ({ params, locals, request }) => {
+	if (!open()) error(404, 'Brainstack is coming soon.');
+	const p = playerFor(locals.user, locals.visitorId);
+	// Plenty for playing; only stops floods.
+	if (!rateLimit(`brainstack:${p.id}`, 240, 5 * 60_000)) error(429, 'Too fast. Wait a moment.');
+	const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+	const i = Number(b.i), day = String(b.day ?? '');
+	const round = ['start', 'answer', 'again', 'step', 'card', 'peek'].includes(params.action);
+	if (round && (!Number.isInteger(i) || i < 0 || i > 5)) error(400, 'Which round?');
+	try {
+		switch (params.action) {
+			case 'start':
+				return json(start(p, i, day, b.quiet === true));
+			case 'answer':
+				return json(answer(p, i, day, b.value, b.keep === true));
+			case 'again':
+				return json(again(p, i, day));
+			case 'step':
+				return json(step(p, i, day, b.value));
+			case 'card':
+				return json(useCard(p, i, day, Number(b.card)));
+			case 'peek':
+				return json(peek(p, i, day, String(b.text ?? '')));
+			case 'pack':
+				return json(openPack(p));
+			case 'skin':
+				setSkin(p, String(b.id ?? ''));
+				return json({ ok: true });
+			case 'friend':
+				return json(addFriend(p, String(b.code ?? '')));
+			case 'bench': {
+				if (!dev) break;
+				const id = String(b.id) as RoundId;
+				if (!(id in ROUNDS)) error(400, 'Which round?');
+				const seed = String(b.seed ?? '1').slice(0, 20);
+				if (b.hint) return json({ hint: bench.hint(id, seed) });
+				if (Array.isArray(b.steps)) return json({ step: bench.steps(id, seed, b.steps).at(-1) });
+				return json(b.left === undefined ? bench.start(id, seed) : { result: bench.answer(id, seed, b.value, Number(b.left) || 0) });
+			}
+		}
+	} catch (err) {
+		tell(err);
+	}
+	error(404, 'Not found.');
+};

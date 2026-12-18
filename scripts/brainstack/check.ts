@@ -1,0 +1,162 @@
+// Checks Brainstack's puzzles: every kind can be made, nothing scores for no answer or nonsense,
+// the right answer scores 100, hints work, and a few hundred days of lineups keep to the rules.
+//   npx tsx scripts/brainstack/check.ts [puzzles of each kind]
+import { ROUNDS, type RoundId, info } from '../../src/lib/games/brainstack/types';
+import { fits, maker, lineup } from '../../src/lib/server/brainstack/day';
+import { rng } from '../../src/lib/server/brainstack/kit';
+import { logoIds, setDay } from '../../src/lib/server/brainstack/rounds/quiz';
+import { clipIds } from '../../src/lib/server/brainstack/rounds/sound';
+import { sketchExample } from '../../src/lib/games/brainstack/sketch';
+import { ODD, TUNES, GAPS, PHRASES } from '../../src/lib/server/brainstack/data/quiz';
+import { MEMES } from '../../src/lib/server/brainstack/data/memes';
+import { CAST, FLICKS, POP } from '../../src/lib/server/brainstack/data/pop';
+import { GROUPS, LAB } from '../../src/lib/server/brainstack/data/science';
+import fs from 'node:fs';
+import { marks } from '../../src/lib/server/brainstack/rounds/words';
+import { checkPlaces } from '../../src/lib/server/brainstack/rounds/places';
+
+const N = Number(process.argv[2] ?? 30);
+const none = { total: 0, count: () => 0 };
+/* eslint-disable @typescript-eslint/no-explicit-any */
+const solve: Partial<Record<RoundId, (s: any, p: any) => unknown>> = {
+	rarepick: (s) => s.a.at(-1).name, rareletter: (s) => s.a.at(-1).name, crowdmind: (s) => s.a[0].name, closest: (s) => s.map((x: any) => x.a), sortit: (s) => s.order, higher: (s) => s.right, emojihits: (s) => s.a[0].name, chartyear: (s) => s.map((x: any) => x.y), whosang: (s) => s.right, facts: (s) => s.right,
+	sudoku: (s) => s.full, picture: (s) => s.g, whoowns: (s) => s.right, switchboard: (s) => Array.from({ length: 16 }, (_, i) => i).filter((i) => s.best & (1 << i)), gems: (s) => s.path, bestmove: (s) => Object.entries(s.moves).sort((a: any, b: any) => b[1] - a[1])[0][0], matein2: (s) => [s.first, s.tree[s.first].mates[0]], knight: (s) => s.way.slice(1), queens: (s) => s.to.length,
+	signs: (s) => s.ops, biggest: (s) => s.at, sprint: (s) => s.a, coins: (s) => s.best, algebra: (s) => s.v, longest: (s) => s.best[0], ladder: (s) => s.way.slice(1), linker: (s) => s.w, rareword: (s) => s.best[0], rhyme: (s) => s.best[0],
+	flash: (s) => s.on, spot: (s) => s.changed, rotate: (s) => s.right, oddone: (s) => s.right, cubes: (s) => s.total, clash: (s) => s.a, pindrop: (s) => s.map((c: any) => [c.lat, c.lon]), snapshot: (s) => [s.lat, s.lon], compass: (s) => s.deg, border: (s, p) => maker('border').score(s, undefined, { left: 1, crowd: none, pub: p }).best.split(' → ').slice(1),
+	gates: (s) => s.lit, route: (s) => s.best, tolls: (s) => s.way, riddle: (s) => s.a[0].name, draw: (s) => sketchExample(s.word).map((x) => x.split(/[ ,]/).map(Number)),
+	tiles: (s) => s.rows, reflex: (s) => s.goes.map((g: any) => (g.red ? null : 230)), snip: (s) => s.cuts.map((cuts: any, l: number) => ({ l, cuts })), maze: (s) => s.way, steady: () => Array(10).fill(50), countup: () => [20, 0],
+	echo: (s) => [3, 4, 5, 6, 7, 8].map((n) => s.seq.slice(0, n)), tapback: (s) => s.beats, tuneup: (s) => s.notes
+};
+/** Quick-question rounds all mark the same way. */
+const SERIES = (id: RoundId) => info(id).ui === 'series';
+setDay('2026-07-04');
+let bad = 0;
+for (const id of Object.keys(ROUNDS) as RoundId[]) {
+	const m = maker(id);
+	if (m.ready && !m.ready()) {
+		console.log(`${id.padEnd(12)} not ready (no content yet)`);
+		continue;
+	}
+	let slow = 0, size = 0, low = 101, lowKey = '';
+	const keys = new Set<string>();
+	for (let i = 0; i < N; i++) {
+		const t = performance.now();
+		const p = m.make(rng(`check${i}${id}`), new Set());
+		slow = Math.max(slow, performance.now() - t);
+		keys.add(p.key);
+		size = Math.max(size, JSON.stringify(p.pub).length);
+		const pub = JSON.parse(JSON.stringify(p.pub)), secret = JSON.parse(JSON.stringify(p.secret));
+		for (const junk of [undefined, null, 'zzqx', [], {}, [null, null, null], -5, 'a'.repeat(500), [[1e99, 'x']]]) {
+			const s = m.score(secret, junk, { left: 1, crowd: none, pub });
+			// (For the compass, −5° is a real direction.)
+			if (id === 'compass' && junk === -5) continue;
+			// (Sixteen of the squares and half the true-or-falses come free.)
+			if (!(s.base >= 0 && s.base <= 35) || !Number.isInteger(s.base)) {
+				bad++;
+				console.log('JUNK SCORES', id, s.base, JSON.stringify(junk)?.slice(0, 30));
+			}
+		}
+		if (m.step) {
+			// Played a guess at a time: the right word first time, then after misses, then never.
+			const one = m.step(secret, [], secret.w), no = m.step(secret, [], 'zzzzz');
+			const tries: unknown[] = [];
+			for (const w of ['crane', 'moist', 'bulky', 'wedge', 'fjord', 'empty', 'happy'].filter((x) => x !== secret.w)) {
+				const s = m.step(secret, tries, w);
+				if ('step' in s) tries.push(s.step);
+			}
+			const ctx = { left: 1, crowd: none, pub };
+			const win = 'step' in one ? m.score(secret, undefined, { ...ctx, steps: [one.step] }).base : -1;
+			const lost = m.score(secret, undefined, { ...ctx, steps: tries }).base;
+			if (win !== 100 || !('error' in no) || tries.length !== 6 || lost > 35 || !/^[a-z]{5}$/.test(secret.w) || pub.letter !== secret.w[pub.at].toUpperCase() || JSON.stringify(pub).includes(secret.w)) {
+				bad++;
+				console.log('GUESSES GO WRONG', id, secret.w, win, lost, tries.length);
+			}
+		}
+		if (SERIES(id)) {
+			// Every question has its right answer among different options, and nothing else gives it away.
+			const items = pub.items as { options: string[]; pic?: string; clip?: string }[];
+			const badly = items.findIndex((x, k) => new Set(x.options).size !== x.options.length || !x.options[secret.right[k]] || x.options.length < 2 || (x.pic && !fs.existsSync(`data/brainstack/pics/${x.pic}.jpg`)) || (x.clip && !fs.existsSync(`data/brainstack/sounds/${x.clip}.mp3`)));
+			if (badly >= 0 || items.length < 4 || items.length !== secret.right.length) {
+				bad++;
+				console.log('BAD QUESTION', id, badly, JSON.stringify(items[Math.max(0, badly)]).slice(0, 300));
+			}
+		}
+		const right = solve[id]?.(secret, pub) ?? (SERIES(id) ? secret.right : undefined);
+		if (right !== undefined) {
+			const s = m.score(secret, right, { left: 1, crowd: none, pub });
+			if (s.base < low) {
+				low = s.base;
+				lowKey = `${p.key} ${s.you} / ${s.best}`;
+			}
+		}
+		const h = m.hint?.(secret, pub);
+		if (h !== undefined && /undefined|NaN|null/.test(h)) {
+			bad++;
+			console.log('BAD HINT', id, h);
+		}
+	}
+	const want = ['rareword', 'rhyme'].includes(id) ? 85 : 100;
+	if (low < want) bad++;
+	console.log(`${id.padEnd(12)} right=${low > 100 ? 'n/a' : low}${low < want ? ` LOW ${lowKey}` : ''} different=${keys.size}/${N} slowest=${Math.round(slow)}ms sent=${Math.round(size / 102.4) / 10}KB`);
+}
+for (const [g, w, want] of [['allow', 'llama', '12100'], ['speed', 'erase', '10110'], ['eerie', 'where', '10102'], ['crane', 'crane', '22222'], ['geese', 'these', '00222']]) if (marks(g, w).join('') !== want) {
+	bad++;
+	console.log('MARKS WRONG', g, w, marks(g, w).join(''), 'not', want);
+}
+console.log('places', JSON.stringify(checkPlaces()));
+// The lists themselves: nothing asked twice, and no right answer among the wrong ones.
+const twice = (name: string, a: string[]) => {
+	const d = a.filter((x, i) => a.indexOf(x) !== i);
+	if (d.length) {
+		bad++;
+		console.log('TWICE IN', name, d.join(' | '));
+	}
+};
+const clean = (name: string, rows: string[][]) => {
+	for (const r of rows) if (new Set(r.map((x) => x.toLowerCase())).size !== r.length) {
+		bad++;
+		console.log('SAME OPTION TWICE IN', name, r.join(' | '));
+	}
+};
+twice('tunes', TUNES.map((t) => t.name));
+twice('memes', MEMES.map((t) => t.name));
+twice('odd ones', ODD.map((t) => t[0]));
+twice('gaps', GAPS.map((t) => t[0]));
+clean('odd ones', ODD.map(([a, b]) => [a, ...b]));
+clean('gaps', GAPS.map((g) => g.slice(1)));
+for (const [l, p] of Object.entries(PHRASES)) clean(l, p.map((x) => x.slice(1)));
+for (const [l, p] of [...Object.entries(POP), ...Object.entries(LAB)]) {
+	clean(l, p.map((x) => x.slice(1)));
+	twice(l, p.map((x) => x[0]));
+}
+for (const [k, l] of [...Object.entries(FLICKS), ...Object.entries(CAST)]) twice(k, l.map((x) => x.join()));
+for (const g of GROUPS) {
+	twice(g.q, g.items.flatMap((x) => x.split(', ')));
+	if (g.items.length !== g.bins.length || g.items.some((x) => x.split(', ').length < 4)) {
+		bad++;
+		console.log('UNEVEN GROUPS', g.q);
+	}
+}
+console.log(`${logoIds.size} logos, ${clipIds.size} sounds, ${MEMES.length} memes, ${TUNES.length} tunes`);
+const recent: RoundId[][] = [];
+const seen = new Map<string, number>();
+const t0 = performance.now();
+for (let d = 0; d < 400; d++) {
+	const l = lineup(`day${d}`, recent);
+	const fam = new Map<string, number>();
+	for (const id of l) {
+		fam.set(info(id).family, (fam.get(info(id).family) ?? 0) + 1);
+		seen.set(id, (seen.get(id) ?? 0) + 1);
+	}
+	const crowd = l.slice(0, 5).filter((x) => info(x).crowd).length, chess = l.filter((x) => info(x).chess).length;
+	const back = l.find((x) => recent.slice(0, info(x).crowd || info(x).capstone ? 3 : 4).flat().includes(x));
+	const place = l.filter((x) => info(x).place).length, heard = l.filter((x) => info(x).family === 'sound').length;
+	if (l.length !== 6 || fam.size < 4 || Math.max(...fam.values()) > 2 || crowd !== 1 || chess > 1 || place > 1 || heard > 1 || !fits(l) || back || !info(l[5]).capstone) {
+		bad++;
+		console.log('LINEUP BREAKS A RULE', d, l.join(), back ?? '');
+	}
+	recent.unshift(l);
+	recent.length = Math.min(recent.length, 6);
+}
+console.log('400 lineups in', Math.round(performance.now() - t0), 'ms; times each came up:', [...seen].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '));
+console.log(bad ? `${bad} PROBLEMS` : 'ALL GOOD');

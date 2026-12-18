@@ -1,0 +1,120 @@
+// Brainstack's tables, in the site's database (data/app.db). Players are accounts ('u:…') or, for
+// visitors, this browser's anonymous id ('g:…', hashed), so a guest's streak is kept too.
+import type Database from 'better-sqlite3';
+import { getDb } from '$lib/server/db';
+
+let ready = false;
+export function db(): Database.Database {
+	const d = getDb();
+	if (ready) return d;
+	d.exec(`
+		CREATE TABLE IF NOT EXISTS bs_days (
+			day       TEXT PRIMARY KEY,         -- YYYY-MM-DD (UTC)
+			rounds    TEXT NOT NULL,            -- JSON: the day's six puzzles, answers included
+			closed    INTEGER NOT NULL DEFAULT 0, -- 1 once final ranks are worked out
+			made_at   INTEGER NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS bs_used (
+			type      TEXT NOT NULL,
+			key       TEXT NOT NULL,
+			day       TEXT NOT NULL,
+			PRIMARY KEY (type, key)
+		);
+		CREATE TABLE IF NOT EXISTS bs_players (
+			id        TEXT PRIMARY KEY,
+			user_id   TEXT UNIQUE REFERENCES users(id) ON DELETE CASCADE,
+			xp        INTEGER NOT NULL DEFAULT 0,
+			streak    INTEGER NOT NULL DEFAULT 0,
+			best      INTEGER NOT NULL DEFAULT 0,
+			last_day  TEXT,                     -- last day finished
+			days      INTEGER NOT NULL DEFAULT 0,
+			skin      TEXT NOT NULL DEFAULT 'classic',
+			bonus     INTEGER NOT NULL DEFAULT 0, -- extra cards owed in the next pack
+			tier      INTEGER NOT NULL DEFAULT 0,
+			code      TEXT UNIQUE,              -- friend code
+			created_at INTEGER NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS bs_runs (
+			day       TEXT NOT NULL,
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			started_at INTEGER NOT NULL,
+			finished_at INTEGER,
+			total     INTEGER,
+			card      TEXT,                     -- the day's power-up, if one was used
+			top_pct   REAL,                     -- final, once the day is closed
+			grade     TEXT,
+			rank      INTEGER,
+			players   INTEGER,
+			PRIMARY KEY (day, player)
+		);
+		CREATE INDEX IF NOT EXISTS bs_runs_board ON bs_runs(day, total DESC);
+		CREATE INDEX IF NOT EXISTS bs_runs_player ON bs_runs(player, day);
+		CREATE TABLE IF NOT EXISTS bs_plays (
+			day       TEXT NOT NULL,
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			i         INTEGER NOT NULL,
+			started_at INTEGER NOT NULL,
+			ends_at   INTEGER NOT NULL,
+			done_at   INTEGER,
+			card      TEXT,
+			first     TEXT,                     -- Second Chance: the first try, as scored
+			peeks     INTEGER NOT NULL DEFAULT 0,
+			base      INTEGER,
+			speed     INTEGER,
+			score     INTEGER,
+			left_frac REAL,
+			lat       REAL,
+			lon       REAL,
+			detail    TEXT,                     -- JSON: what's shown in the reveal
+			PRIMARY KEY (day, player, i)
+		);
+		CREATE INDEX IF NOT EXISTS bs_plays_round ON bs_plays(day, i, base);
+		CREATE TABLE IF NOT EXISTS bs_crowd (
+			day       TEXT NOT NULL,
+			i         INTEGER NOT NULL,
+			key       TEXT NOT NULL,
+			n         INTEGER NOT NULL,
+			PRIMARY KEY (day, i, key)
+		);
+		CREATE TABLE IF NOT EXISTS bs_cards (
+			id        INTEGER PRIMARY KEY AUTOINCREMENT,
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			kind      TEXT NOT NULL,
+			got_at    INTEGER NOT NULL,
+			used_day  TEXT
+		);
+		CREATE INDEX IF NOT EXISTS bs_cards_player ON bs_cards(player, used_day);
+		CREATE TABLE IF NOT EXISTS bs_packs (
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			week      TEXT NOT NULL,            -- the Monday
+			opened_at INTEGER NOT NULL,
+			PRIMARY KEY (player, week)
+		);
+		CREATE TABLE IF NOT EXISTS bs_badges (
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			badge     TEXT NOT NULL,
+			day       TEXT NOT NULL,
+			PRIMARY KEY (player, badge)
+		);
+		CREATE TABLE IF NOT EXISTS bs_leagues (
+			week      TEXT NOT NULL,
+			player    TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			tier      INTEGER NOT NULL,
+			grp       INTEGER NOT NULL,
+			moved     INTEGER,                  -- 1 up, -1 down, 0 stayed (set when the week ends)
+			PRIMARY KEY (week, player)
+		);
+		CREATE INDEX IF NOT EXISTS bs_leagues_group ON bs_leagues(week, tier, grp);
+		CREATE TABLE IF NOT EXISTS bs_friends (
+			a         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			b         TEXT NOT NULL REFERENCES bs_players(id) ON DELETE CASCADE ON UPDATE CASCADE,
+			PRIMARY KEY (a, b)
+		);
+	`);
+	// Columns added after the table was first made.
+	const cols = (d.prepare('PRAGMA table_info(bs_plays)').all() as { name: string }[]).map((c) => c.name);
+	if (!cols.includes('steps')) d.exec('ALTER TABLE bs_plays ADD COLUMN steps TEXT'); // JSON: guesses so far
+	if (!cols.includes('quiet')) d.exec('ALTER TABLE bs_plays ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0'); // 1: the quiet round, for someone who can't listen
+	ready = true;
+	return d;
+}

@@ -1,0 +1,127 @@
+<!-- Your page: level, streak, a month of grades, your strengths, badges, block looks and settings. -->
+<script lang="ts">
+	import { onMount } from 'svelte';
+	import Icon from './Icon.svelte';
+	import Stack from './Stack.svelte';
+	import { ApiError, type Settings, get, post } from './api';
+	import { BADGES, FAMILIES, FAMILY_IDS, type Family, type RoundId, SKINS, type Today, info } from './types';
+
+	let { t, settings, sfx, onsettings, onskin, onquit }: { t: Today; settings: Settings; sfx: (n: string) => void; onsettings: (s: Partial<Settings>) => void; onskin: () => Promise<void>; onquit: () => void } = $props();
+	interface Profile { families: Partial<Record<Family, { avg: number; n: number }>>; kinds: { id: RoundId; avg: number; n: number }[]; days: { day: string; total: number; grade: string }[]; badges: { badge: string; day: string }[]; bestTotal: number; day: string }
+	let p = $state<Profile | null>(null);
+	let problem = $state('');
+	onMount(async () => {
+		try {
+			p = await get<Profile>('profile');
+		} catch (err) {
+			problem = err instanceof ApiError ? err.message : 'Couldn’t load your page.';
+		}
+	});
+	const spoke = (i: number, v: number) => {
+		const a = (i / 6) * Math.PI * 2 - Math.PI / 2;
+		return [Math.cos(a) * v, Math.sin(a) * v] as const;
+	};
+	const ring = (r: number) => FAMILY_IDS.map((_, i) => spoke(i, r).join(',')).join(' ');
+	const shape = $derived(FAMILY_IDS.map((f, i) => spoke(i, 12 + 68 * ((p?.families[f]?.avg ?? 0) / 100)).join(',')).join(' '));
+	const month = $derived.by(() => {
+		if (!p) return [];
+		const [y, m] = p.day.split('-').map(Number);
+		const first = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7, n = new Date(Date.UTC(y, m, 0)).getUTCDate();
+		const by = new Map(p.days.map((d) => [d.day, d]));
+		return [...Array(first).fill(null), ...Array.from({ length: n }, (_, i) => ({ n: i + 1, d: by.get(`${p!.day.slice(0, 8)}${String(i + 1).padStart(2, '0')}`), now: i + 1 === Number(p!.day.slice(8)) }))];
+	});
+	const tone = (g: string) => ({ A: 'sound', B: 'logic', C: 'knowledge', D: 'speed' })[g[0]];
+	const demo = [{ i: 0, base: 100 }, { i: 1, base: 60 }, { i: 2, base: 85 }] as never;
+	const DEMO = [{ family: 'knowledge' }, { family: 'logic' }, { family: 'words' }, { family: 'eye' }, { family: 'sound' }, { family: 'speed' }] as { family: Family }[];
+	async function wear(id: string, level: number) {
+		if (level > t.me.level) return;
+		sfx('tap');
+		t.me.skin = id;
+		await post('skin', { id }).catch(() => {});
+		await onskin();
+	}
+	const won = $derived(new Set(p?.badges.map((b) => b.badge)));
+</script>
+
+<div class="scroll">
+	<div class="column">
+		<section class="top3">
+			<div style="--c: #ff9d3c"><Icon name="flame" size={24} /><b class="num">{t.me.streak}</b><span>day streak</span></div>
+			<div style="--c: var(--sound)"><Icon name="chart" size={24} /><b class="num">{t.me.level}</b><span>level</span></div>
+			<div style="--c: var(--words)"><Icon name="trophy" size={24} /><b class="num">{p?.bestTotal ?? 0}</b><span>best day</span></div>
+		</section>
+		<p class="soft small center">{t.me.need - t.me.into} XP to level {t.me.level + 1} · longest streak {t.me.best}{t.me.aStreak > 1 ? ` · ${t.me.aStreak} days at A− or better` : ''}{t.me.shields ? ` · ${t.me.shields} shield${t.me.shields > 1 ? 's' : ''} ready` : ''}</p>
+		{#if problem}<p class="panel">{problem}</p>{/if}
+		{#if p}
+			<section class="panel">
+				<h3>{new Date(`${p.day}T00:00:00Z`).toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' })}</h3>
+				<div class="month">
+					{#each ['M', 'T', 'W', 'T', 'F', 'S', 'S'] as d, i (i)}<span class="soft small">{d}</span>{/each}
+					{#each month as d, i (i)}{#if d}<span class="day" class:now={d.now} style={d.d ? `background: var(--${tone(d.d.grade)}); color: var(--dark)` : ''} title={d.d ? `${d.d.total} points` : ''}>{d.d ? d.d.grade : d.n}</span>{:else}<span></span>{/if}{/each}
+				</div>
+			</section>
+			<section class="panel">
+				<h3>Your strengths</h3>
+				{#if Object.keys(p.families).length}
+					<svg viewBox="-128 -104 256 212" aria-label="Average score in each family">
+						{#each [80, 57, 34] as r (r)}<polygon points={ring(r)} class="web" />{/each}
+						<polygon points={shape} class="mine" />
+						{#each FAMILY_IDS as f, i (f)}{@const [x, y] = spoke(i, 12 + 68 * ((p.families[f]?.avg ?? 0) / 100))}{@const [lx, ly] = spoke(i, 94)}<circle cx={x} cy={y} r="6" fill="var(--{f})" /><text x={lx} y={ly + 4} text-anchor={Math.abs(lx) < 5 ? 'middle' : lx > 0 ? 'start' : 'end'} dx={lx > 5 ? -10 : lx < -5 ? 10 : 0}>{FAMILIES[f].name.split(' ')[0]} {p.families[f]?.avg ?? '–'}</text>{/each}
+					</svg>
+					{#if p.kinds.length > 3}<p class="small">Best at <b>{info(p.kinds[0].id).name}</b>, with {p.kinds[0].avg} on average. Work on <b>{info(p.kinds[p.kinds.length - 1].id).name}</b>.</p>{/if}
+				{:else}<p class="soft">Play a round from each family and your shape fills in.</p>{/if}
+			</section>
+			<section class="panel">
+				<h3>Blocks</h3>
+				<div class="skins">
+					{#each SKINS as s (s.id)}
+						<button class:on={t.me.skin === s.id} class:locked={s.level > t.me.level} onclick={() => wear(s.id, s.level)} aria-pressed={t.me.skin === s.id}>
+							<Stack lineup={DEMO.slice(0, 3)} results={demo} skin={s.id} width={84} />
+							<span class="small">{#if s.level > t.me.level}<Icon name="lock" size={14} /> Level {s.level}{:else}{s.name}{/if}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
+			<section class="panel">
+				<h3>Badges ({won.size} of {Object.keys(BADGES).length})</h3>
+				<div class="badges">{#each Object.entries(BADGES) as [id, b], i (id)}<div class:won={won.has(id)} style="--c: var(--{FAMILY_IDS[i % 6]})"><b>{b.name}</b><span class="small">{b.text}</span></div>{/each}</div>
+			</section>
+		{/if}
+		<section class="panel set">
+			<h3>Settings</h3>
+			<label><input type="checkbox" checked={settings.light} onchange={(e) => onsettings({ light: e.currentTarget.checked })} /> Light background</label>
+			<label><input type="checkbox" checked={settings.calm} onchange={(e) => onsettings({ calm: e.currentTarget.checked })} /> Less movement</label>
+			<p class="soft small">Animal silhouettes from PhyloPic (public domain). Objects from game-icons.net (CC BY 3.0). History from Wikipedia (CC BY-SA). Map from Natural Earth. Photos are credited as they appear.</p>
+			<button class="btn plain" onclick={onquit}>Leave Brainstack</button>
+		</section>
+	</div>
+</div>
+
+<style>
+	.top3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+	.top3 div { display: grid; justify-items: center; gap: 2px; padding: 14px 6px 12px; border-radius: 20px; background: var(--panel); font-size: 14px; font-weight: 600; }
+	.top3 :global(svg), .top3 b { color: var(--c); }
+	:global(.bs.light) .top3 b { color: inherit; }
+	.top3 b { font-size: 30px; line-height: 1.1; }
+	.center { text-align: center; }
+	.month { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+	.day { display: grid; place-items: center; aspect-ratio: 1; max-height: 46px; width: 100%; border-radius: 11px; background: var(--panel-2); color: var(--soft); font-size: 14px; font-weight: 700; }
+	.day.now { box-shadow: 0 0 0 2px var(--ink); }
+	svg { width: 100%; max-height: 290px; }
+	.web { fill: none; stroke: var(--quiet); stroke-width: 1; }
+	.mine { fill: color-mix(in srgb, var(--eye) 55%, transparent); stroke: var(--eye); stroke-width: 2.5; stroke-linejoin: round; }
+	text { font: 650 11px Inter, system-ui, sans-serif; fill: var(--ink); }
+	.skins { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 8px; }
+	.skins button { display: grid; justify-items: center; gap: 8px; padding: 12px 6px 8px; border: 3px solid transparent; border-radius: 16px; background: var(--panel-2); }
+	.skins .on { border-color: var(--knowledge); }
+	.skins .locked { opacity: 0.7; cursor: default; }
+	.skins span { display: inline-flex; align-items: center; gap: 4px; }
+	.skins :global(.row:has(.empty)) { display: none; }
+	.badges { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+	.badges div { display: grid; gap: 2px; align-content: start; padding: 10px 12px; border-radius: 14px; background: var(--panel-2); color: var(--soft); }
+	.badges .won { background: var(--c); color: var(--dark); }
+	.set { display: grid; gap: 12px; }
+	.set h3 { margin: 0; }
+	label { display: flex; align-items: center; gap: 10px; }
+	label input { width: 20px; height: 20px; accent-color: var(--knowledge); }
+</style>

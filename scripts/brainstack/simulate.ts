@@ -1,0 +1,286 @@
+// Plays Brainstack with pretend players for two weeks, in a throwaway database, and checks the
+// rules: order of play, late answers, cards, packs, streaks and shields, the curve, leagues,
+// friends, and a guest signing in.
+//   npx tsx --tsconfig tsconfig.json scripts/brainstack/simulate.ts <folder for the database>
+import fs from 'node:fs';
+import path from 'node:path';
+
+const file = path.join(process.argv[2], 'bs-simulate.db');
+for (const f of [file, `${file}-wal`, `${file}-shm`]) fs.rmSync(f, { force: true });
+process.env.DATABASE_PATH = file;
+let clock = Date.parse('2026-12-21T09:00:00Z'); // a Monday
+Date.now = () => clock;
+const DAY = 86_400_000;
+
+async function main() {
+	const G = await import('../../src/lib/server/brainstack/game');
+	const { roundsFor } = await import('../../src/lib/server/brainstack/day');
+	const { dayNow } = await import('../../src/lib/server/brainstack/clock');
+	const { db } = await import('../../src/lib/server/brainstack/store');
+	const { sketchExample } = await import('../../src/lib/games/brainstack/sketch');
+	const { gradeFor, info, needsSound } = await import('../../src/lib/games/brainstack/types');
+	let checks = 0, bad = 0;
+	const ok = (what: string, yes: boolean, more: unknown = '') => {
+		checks++;
+		if (!yes) {
+			bad++;
+			console.log('FAIL', what, more);
+		}
+	};
+	const refuses = (what: string, f: () => unknown) => {
+		try {
+			f();
+			ok(what, false, 'was allowed');
+		} catch (err) {
+			ok(what, err instanceof G.Refused, err);
+		}
+	};
+	const N = 40;
+	db();
+	const { getDb } = await import('../../src/lib/server/db');
+	for (let i = 0; i < N; i++) getDb().prepare("INSERT INTO users (id, email_hash, email_enc, provider, created_at, last_login) VALUES (?, ?, '', 'email', 0, 0)").run(`t${i}`, `h${i}`);
+	const user = (i: number) => ({ id: `t${i}` });
+	const me = (i: number) => G.playerFor(user(i), `visitor-${i}`);
+	/* eslint-disable @typescript-eslint/no-explicit-any */
+	const answerFor = (id: string, s: any): unknown => {
+		if (info(id as any).ui === 'series') return s.right.map((r: number) => (Math.random() < 0.75 ? r : r ? 0 : 1));
+		switch (id) {
+			case 'gates': return s.lit;
+			case 'draw': return sketchExample(s.word).map((x) => x.split(/[ ,]/).map(Number));
+			case 'chartyear': return s.map((x: any) => x.y + 1);
+			case 'switchboard': return Array.from({ length: 16 }, (_, k) => k).filter((k) => s.best & (1 << k));
+			case 'bestmove': return Object.entries(s.moves).sort((x: any, y: any) => y[1] - x[1])[0][0];
+			case 'route': return s.best;
+			case 'tolls': case 'maze': return s.way;
+			case 'riddle': return s.a[0].name;
+			case 'tiles': return s.rows.slice(0, 60);
+			case 'reflex': return s.goes.map((g: any) => (g.red ? null : 300));
+			case 'snip': return s.cuts.map((cuts: any, l: number) => ({ l, cuts }));
+			case 'steady': return Array(10).fill(51);
+			case 'countup': return [20, 1];
+			case 'echo': return [3, 4, 5, 6].map((n) => s.seq.slice(0, n));
+			case 'tapback': return s.beats;
+			case 'tuneup': return s.notes;
+			case 'rarepick': case 'rareletter': return s.a[Math.floor(Math.random() * s.a.length)].name;
+			case 'crowdmind': return s.a[Math.floor(Math.random() ** 2 * s.a.length)].name;
+			case 'rareword': case 'rhyme': case 'longest': return s.best[0];
+			case 'sortit': return s.order;
+			case 'closest': return s.map((x: any) => x.a * (0.7 + Math.random() * 0.6));
+			case 'higher': case 'whosang': case 'facts': case 'rotate': case 'oddone': return s.right.map((r: number) => (Math.random() < 0.75 ? r : 1 - Math.min(1, r)));
+			case 'compass': return s.deg + (Math.random() - 0.5) * 60;
+			case 'cubes': return s.total + Math.round((Math.random() - 0.5) * 3);
+			case 'algebra': return s.v;
+			case 'queens': return s.to.length;
+			case 'linker': return s.w;
+			case 'emojihits': return s.a[0].name;
+			case 'flash': return s.on.slice(0, 6);
+			case 'pindrop': return s.map((c: any) => [c.lat + 5, c.lon - 5]);
+			case 'spot': return s.changed.slice(0, 4);
+			case 'coins': return s.best;
+			case 'knight': case 'ladder': return s.way.slice(1);
+			case 'sudoku': return s.full;
+			case 'picture': return s.g;
+			case 'whoowns': return s.right;
+			case 'gems': return s.path;
+			case 'clash': case 'sprint': return s.a.slice(0, 14);
+			case 'signs': return s.ops;
+			case 'biggest': return s.at;
+			default: return undefined;
+		}
+	};
+	let heard = 0, swapped = 0;
+	const play = (i: number, skill: number, opt: { wait?: number } = {}) => {
+		const day = dayNow(), rounds = roundsFor(day);
+		for (let r = 0; r < 6; r++) {
+			// Every fifth player can't listen, and takes the quiet round.
+			const quiet = i % 5 === 0, mine = quiet && rounds[r].quiet ? rounds[r].quiet! : rounds[r];
+			const up = G.today(me(i)).lineup;
+			ok('the next round is named, and no later one', up[r].id === rounds[r].id && up.slice(r + 1).every((x) => !x.id), up);
+			const st = G.start(me(i), r, day, quiet) as any;
+			ok('the right round starts', st.id === mine.id, [st.id, mine.id]);
+			if (needsSound(rounds[r].id)) {
+				heard++;
+				ok('a round to be heard has a quiet one to go with it', !!rounds[r].quiet && !needsSound(rounds[r].quiet!.id) && !rounds.some((x) => x.id === rounds[r].quiet!.id));
+				if (quiet) swapped++;
+			}
+			clock += 1900 + (opt.wait ?? 9000);
+			const a = Math.random() < skill ? answerFor(mine.id, mine.secret) : undefined;
+			const res = G.answer(me(i), r, day, a);
+			ok('its result is for that round', (res as any).result.id === mine.id && (res as any).next === rounds[r + 1]?.id, [(res as any).result.id, (res as any).next]);
+			if (st.puzzle.items?.some?.((x: any) => x.pic)) ok('its pictures may be seen', st.puzzle.items.filter((x: any) => x.pic).every((x: any) => G.mayPic(me(i), x.pic)));
+			if (st.puzzle.items?.some?.((x: any) => x.clip)) ok('its sounds may be heard', st.puzzle.items.filter((x: any) => x.clip).every((x: any) => G.mayPic(me(i), x.clip)));
+			if (r === 5) return (res as any).finish;
+		}
+	};
+	// Day 1: the rules of playing.
+	{
+		const day = dayNow(), p = me(0);
+		refuses('starting round 3 first', () => G.start(p, 2, day));
+		refuses('answering before starting', () => G.answer(p, 0, day, 'x'));
+		refuses('playing another day', () => G.start(p, 0, '2026-12-20'));
+		const a = G.start(p, 0, day) as any, b = G.start(p, 0, day) as any;
+		ok('starting twice gives the same clock', a.endsAt === b.endsAt);
+		ok('the puzzle is sent without its answer', !('secret' in a));
+		clock += 400_000;
+		const late = G.answer(p, 0, day, answerFor(roundsFor(day)[0].id, roundsFor(day)[0].secret)) as any;
+		ok('an answer minutes late scores nothing', late.result.base <= 35 && late.result.speed === 0, late.result);
+		refuses('answering twice', () => G.answer(p, 0, day, 'x'));
+		ok('a finished round comes back as its result', 'again' in G.start(p, 0, day));
+		clock -= 400_000;
+		// A pack: three different cards, once a week.
+		const pack = G.openPack(p);
+		ok('a pack holds three cards', pack.cards.length === 3);
+		ok('no two the same', new Set(pack.cards.map((c) => c.kind)).size === 3, pack.cards);
+		refuses('a second pack the same week', () => G.openPack(me(0)));
+		// Cards, each on its own round of another player.
+		const give = (i: number, kind: string) => Number(db().prepare('INSERT INTO bs_cards (player, kind, got_at) VALUES (?, ?, ?)').run(me(i).id, kind, clock).lastInsertRowid);
+		const card = (i: number, kind: string) => {
+			G.start(me(i), 0, day);
+			clock += 3000;
+			return G.useCard(me(i), 0, day, give(i, kind));
+		};
+		const t = card(1, 'time');
+		ok('Extra Time adds 15 seconds', t.round!.endsAt - clock > roundSeconds(day) * 1000 + 14000 - 3000, t.round!.endsAt - clock);
+		refuses('a second card the same day', () => G.useCard(me(1), 0, day, give(1, 'hint')));
+		const pass = card(2, 'pass');
+		ok('Free Pass scores 100', pass.result!.score === 100 && pass.result!.base === 100);
+		card(3, 'double');
+		const dbl = G.answer(me(3), 0, day, answerFor(roundsFor(day)[0].id, roundsFor(day)[0].secret)) as any;
+		ok('Double Points doubles', dbl.result.score === (dbl.result.base + dbl.result.speed) * 2, dbl.result);
+		card(4, 'second');
+		const first = G.answer(me(4), 0, day, undefined) as any;
+		ok('Second Chance offers another go', !!first.retry, first);
+		G.again(me(4), 0, day);
+		clock += 2000;
+		const second = G.answer(me(4), 0, day, answerFor(roundsFor(day)[0].id, roundsFor(day)[0].secret)) as any;
+		// (A few kinds of round have no ready-made answer to try with.)
+		ok('and keeps the better one', answerFor(roundsFor(day)[0].id, roundsFor(day)[0].secret) === undefined || second.result.base > first.retry.base, second.result.base);
+		ok('Hint gives a hint', !!card(5, 'hint').round!.hint);
+		refuses('someone else’s card', () => { G.start(me(6), 0, day); G.useCard(me(6), 0, day, give(7, 'time')); });
+		refuses('using a shield by hand', () => G.useCard(me(6), 0, day, give(6, 'shield')));
+		for (const i of [6]) db().prepare('DELETE FROM bs_cards WHERE player = ?').run(me(i).id);
+		db().exec('DELETE FROM bs_runs; DELETE FROM bs_plays; DELETE FROM bs_crowd; DELETE FROM bs_cards;');
+	}
+	function roundSeconds(day: string) {
+		const r = roundsFor(day)[0];
+		return INFO[r.id].seconds;
+	}
+	// Sixteen days: steadier players score higher; some miss days.
+	const grades: string[][] = Array.from({ length: N }, () => []);
+	for (let d = 0; d < 16; d++) {
+		clock = Date.parse('2026-12-21T09:00:00Z') + d * DAY;
+		for (let i = 0; i < N; i++) {
+			if (i === 1 && d === 5) continue; // misses one day, without a shield
+			if (i === 2 && d === 5) continue; // misses one day, with a shield
+			if (i === 3 && d >= 5 && d <= 7) continue; // misses three, with one shield
+			if (i === 2 && d === 4) db().prepare("INSERT INTO bs_cards (player, kind, got_at) VALUES (?, 'shield', ?)").run(me(2).id, clock);
+			if (i === 3 && d === 4) db().prepare("INSERT INTO bs_cards (player, kind, got_at) VALUES (?, 'shield', ?)").run(me(3).id, clock);
+			if (i >= 30 && d > 8) continue; // give up
+			const f = play(i, 0.35 + (i / N) * 0.6);
+			grades[i].push(f.standing.grade);
+			ok('finishing pays XP', f.xp >= 60);
+		}
+		if (d === 6) {
+			const t = G.today(me(1)), u = G.today(me(2));
+			ok('a missed day ends a streak', t.me.streak === 1 || t.me.streak === 2, t.me.streak);
+			ok('a shield saves it', u.me.streak === 6 && u.me.shields === 0, [u.me.streak, u.me.shields]);
+		}
+		if (d === 8) ok('one shield can’t cover three days', G.today(me(3)).me.streak === 1, G.today(me(3)).me.streak);
+	}
+	const t0 = G.today(me(0));
+	ok('a 16-day streak', t0.me.streak === 16 && t0.me.best === 16, t0.me.streak);
+	ok('yesterday’s final result shows', !!t0.yesterday && t0.yesterday.players >= 30, t0.yesterday);
+	ok('a full week earns an extra card', t0.me.bonusCards === 1, t0.me.bonusCards);
+	ok('and the pack has four', G.openPack(me(0)).cards.length === 4);
+	ok('players gave up lose their streak', G.today(me(35)).me.streak === 0);
+	// The curve.
+	const finals = db().prepare("SELECT total, top_pct, grade, rank FROM bs_runs WHERE day = '2026-12-29' ORDER BY total DESC").all() as { total: number; top_pct: number; grade: string; rank: number }[];
+	ok('closed days have final grades', finals.every((f) => f.grade && f.rank));
+	ok('a higher score never grades lower', finals.every((f, i) => !i || f.top_pct >= finals[i - 1].top_pct));
+	ok('grades match the curve', finals.every((f) => gradeFor(f.top_pct) === f.grade));
+	console.log('a day’s grades:', finals.map((f) => f.grade).join(' '));
+	console.log('its totals:', finals.map((f) => f.total).join(' '));
+	const means = db().prepare('SELECT AVG(total) m, AVG(total * total) s FROM bs_runs WHERE total IS NOT NULL').get() as { m: number; s: number };
+	console.log('average total', Math.round(means.m), 'spread', Math.round(Math.sqrt(means.s - means.m ** 2)));
+	// Leagues: two Mondays have passed.
+	const tiers = db().prepare('SELECT week, tier, grp, COUNT(*) n, SUM(moved = 1) up, SUM(moved = -1) down FROM bs_leagues GROUP BY week, tier, grp').all() as { week: string; tier: number; grp: number; n: number; up: number; down: number }[];
+	console.log('leagues', JSON.stringify(tiers));
+	ok('no league holds more than 30', tiers.every((t) => t.n <= 30));
+	ok('the top five of a full league move up', tiers.filter((t) => t.week === '2026-12-21' && t.n >= 15).every((t) => t.up === 5));
+	ok('nobody drops out of the lowest league', tiers.filter((t) => t.week === '2026-12-21').every((t) => !t.down));
+	const b = G.boards(me(20));
+	ok('the league table lists you', !!b.league?.rows.some((r) => r.you));
+	ok('all-time needs seven days', b.all.length > 25 && b.all.every((r) => r.days! >= 7), b.all.length);
+	// Code Word: guesses are kept and marked by the server.
+	{
+		const { maker } = await import('../../src/lib/server/brainstack/day'), { rng } = await import('../../src/lib/server/brainstack/kit');
+		const day = dayNow(), list = roundsFor(day);
+		const keep = list[0];
+		list[0] = { id: 'codeword', ...maker('codeword').make(rng('sim'), new Set()) };
+		const word = (list[0].secret as { w: string }).w, p = () => G.playerFor(null, 'visitor-words');
+		G.start(p(), 0, day);
+		clock += 4000;
+		refuses('a word that isn’t one', () => G.step(p(), 0, day, 'qqqqq'));
+		G.step(p(), 0, day, word === 'crane' ? 'moist' : 'crane');
+		refuses('the same guess twice', () => G.step(p(), 0, day, word === 'crane' ? 'moist' : 'crane'));
+		ok('guesses survive a refresh', (G.start(p(), 0, day) as any).steps.length === 1);
+		G.step(p(), 0, day, word);
+		refuses('guessing on after finding it', () => G.step(p(), 0, day, 'bulky'));
+		const r = (G.answer(p(), 0, day, ['made', 'up']) as any).result;
+		ok('two guesses score full marks, whatever the page sends', r.base === 100 && r.you === 'Got it in 2', r);
+		const q = () => G.playerFor(null, 'visitor-words-2');
+		G.start(q(), 0, day);
+		clock += 4000;
+		ok('claiming an answer without guessing scores nothing', (G.answer(q(), 0, day, [word]) as any).result.base === 0);
+		const z = () => G.playerFor(null, 'visitor-words-3');
+		G.start(z(), 0, day);
+		clock += 200_000;
+		refuses('guessing after time', () => G.step(z(), 0, day, word));
+		list[0] = keep;
+		db().exec("DELETE FROM bs_players WHERE id LIKE 'g:%'");
+	}
+	// Friends.
+	const code = G.boards(me(10)).code!;
+	ok('friend codes are six letters', /^[A-Z2-9]{6}$/.test(code), code);
+	G.addFriend(me(11), code.toLowerCase());
+	ok('friends see each other', G.boards(me(10)).friends.length === 2 && G.boards(me(11)).friends.length === 2);
+	refuses('adding yourself', () => G.addFriend(me(10), code));
+	refuses('a made-up code', () => G.addFriend(me(10), 'ZZZZZZ'));
+	// A guest plays, then signs in.
+	clock += DAY;
+	const day = dayNow();
+	const guest = () => G.playerFor(null, 'visitor-guest-a');
+	G.start(guest(), 0, day);
+	clock += 5000;
+	G.answer(guest(), 0, day, undefined);
+	const joined = G.playerFor(user(0), 'visitor-guest-a');
+	ok('today’s go as a guest counts after signing in', G.today(joined).results.length === 1, G.today(joined).results.length);
+	ok('and the account keeps its streak', G.today(joined).me.streak === 16);
+	getDb().prepare("INSERT INTO users (id, email_hash, email_enc, provider, created_at, last_login) VALUES ('new', 'hn', '', 'email', 0, 0)").run();
+	const g2 = G.playerFor(null, 'visitor-guest-b');
+	G.openPack(g2);
+	const fresh = G.playerFor({ id: 'new' }, 'visitor-guest-b');
+	ok('a new account takes over the guest’s cards', G.today(fresh).me.hand.length === 3, G.today(fresh).me.hand.length);
+	ok('and the guest is gone', !db().prepare('SELECT 1 FROM bs_players WHERE id = ?').get(g2.id));
+	// Deleting an account takes its stacks with it.
+	getDb().prepare("DELETE FROM users WHERE id = 't5'").run();
+	ok('deleting an account deletes its play', !(db().prepare("SELECT COUNT(*) n FROM bs_runs WHERE player = 'u:t5'").get() as { n: number }).n);
+	const odd = db().prepare("SELECT COUNT(*) n FROM bs_packs").get() as { n: number };
+	console.log('packs opened', odd.n);
+	// Pack odds.
+	const seen: Record<string, number> = {};
+	for (let k = 0; k < 4000; k++) {
+		db().exec("DELETE FROM bs_packs WHERE player = 'u:t9'; DELETE FROM bs_cards WHERE player = 'u:t9'");
+		for (const c of G.openPack(me(9)).cards.slice(0, 1)) seen[c.kind] = (seen[c.kind] ?? 0) + 1;
+	}
+	console.log('first cards of 4,000 packs, %:', Object.entries(seen).sort((a, c) => c[1] - a[1]).map(([k, n]) => `${k} ${(n / 40).toFixed(1)}`).join(', '));
+	ok('rounds to be heard came up, and were swapped for some', heard > 20 && swapped > 3, [heard, swapped]);
+	console.log(`${checks} checks, ${bad ? `${bad} FAILED` : 'all passed'}`);
+	process.exit(0);
+}
+import { ROUNDS as INFO0 } from '../../src/lib/games/brainstack/types';
+const INFO = INFO0 as Record<string, { seconds: number }>;
+main().catch((err) => {
+	console.error(err);
+	process.exit(1);
+});

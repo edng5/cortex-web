@@ -26,7 +26,9 @@ export const GAMES = {
 	foosball: { boards: [1, 2, 3, 4], max: 100_000 },
 	// Online games: ratings are kept separately (ratings.ts); listed so their themes save to accounts.
 	chess: { boards: [] as number[], max: 0 },
-	fourrow: { boards: [] as number[], max: 0 }
+	fourrow: { boards: [] as number[], max: 0 },
+	// Brainstack scores on the server (server/brainstack); listed so its settings save to accounts.
+	brainstack: { boards: [] as number[], max: 0 }
 } as const;
 export type GameId = keyof typeof GAMES;
 export const isGame = (g: string): g is GameId => Object.hasOwn(GAMES, g);

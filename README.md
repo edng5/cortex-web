@@ -160,3 +160,31 @@ streak, XP, badges, energy, phrase levels) is kept in the visitor's browser.
   safety-classifier false positive is retried on Anthropic's recommended fallback model.
 - **Deploy:** `npm run build && npm start` (adapter-node). Works on Fly.io, Render, Railway,
   or a VPS. Ship the `content/`, `data/` and `.cache/` folders, or run `npm run ingest` at build time.
+
+## Brainstack (coming soon)
+
+Six short puzzles a day, the same for everyone in the world, graded on the day's curve. It's in the
+games menu as "Coming soon": it opens on a development server only. To open it on the live site, set
+`BRAINSTACK_OPEN=1` **and** remove `soon: true` from its entry in `src/lib/games/registry.ts`. Set
+`FIRST_DAY` in `src/lib/server/brainstack/clock.ts` to the launch date first, so the stacks count from 1.
+
+- **The day** is made once, at random, and kept in the database (`bs_days`), so nobody can work it out
+  from the code. It changes at midnight UTC for the whole world. Answers never reach the browser.
+- **Rounds** live in `src/lib/server/brainstack/rounds` (making and marking) and
+  `src/lib/games/brainstack/rounds` (playing). A new kind needs an entry in
+  `src/lib/games/brainstack/types.ts`, a maker, and a component. Try any round from the link at the
+  bottom of the game's home screen (development only).
+- **Families**: Knowledge (places included), Logic, Words & Math, Visual, Speed, Auditory. A day has at
+  least four of them, two at most from any, and at most one round that's chess, about places, or has
+  to be heard. A round to be heard carries a quiet one for players who can't listen.
+- **Checks**: `npx tsx --tsconfig tsconfig.json scripts/brainstack/check.ts` (every kind of puzzle and
+  400 days of lineups) and `scripts/brainstack/simulate.ts <folder>` (pretend players, streaks, cards,
+  leagues, in a throwaway database).
+- **This Week** (news) only comes up with approved questions: `npx tsx --env-file=.env
+  scripts/brainstack/news.ts` drafts them from Wikipedia, then `--approve` lets the game use them.
+- **Content** is in `src/lib/server/brainstack/data`; the other scripts in `scripts/brainstack` say how
+  each file was made. Photos and logos are in `data/brainstack/pics`, recordings in
+  `data/brainstack/sounds` (Wikimedia Commons, free licences; who made each is in `pics.json`,
+  `logos.json` and `sounds.json`). Logos are their owners' trademarks, shown only to be named. Tunes are
+  all out of copyright, memes are our own stick-figure drawings, and Quick Sketch's judge is
+  `src/lib/games/brainstack/sketch.ts` (it runs in the page: no AI service).
