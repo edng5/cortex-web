@@ -411,25 +411,35 @@ async function main() {
 		ok('pages go on from each other', (() => { const x = S.feed(me(c)), y = S.feed(me(c), x.items.at(-1)!.id); return !x.more || (y.items.length > 0 && y.items[0].id < x.items.at(-1)!.id); })());
 		void day;
 	}
-	// Starting over: everything before today goes, and today stays as it was played.
+	// Starting over: it all goes, today's stack too, which can then be played again.
 	{
-		const who = [1, 2, 3].find((i) => (db().prepare('SELECT COUNT(*) n FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL').get(me(i).id) as { n: number }).n > 2)!, id = me(who).id, n = (sql: string) => (db().prepare(sql).get(id) as { n: number }).n;
+		const who = [1, 2, 3].find((i) => (db().prepare('SELECT COUNT(*) n FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL').get(me(i).id) as { n: number }).n > 2)!, id = me(who).id, n = (sql: string) => (db().prepare(sql).get(id) as { n: number }).n, vid = `visitor-${who}`;
+		if (!G.today(me(who)).finished) play(who, 0.6);
 		const day = dayNow(), others = JSON.stringify(db().prepare('SELECT player, total FROM bs_runs WHERE player <> ? ORDER BY day, player').all(id));
-		const today = n(`SELECT COUNT(*) n FROM bs_plays WHERE player = ? AND day = '${day}'`), cards = G.today(me(who)).me.hand.length, packs = n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?'), done = G.today(me(who)).finished;
-		G.restart(me(who));
-		const now = G.today(me(who)).me, pr = G.profile(me(who));
-		ok('starting over: back to level 1', now.level === 1 && now.xp === 0 && now.skin === 'classic' && now.streak === Number(done) && now.best === Number(done), now);
-		ok('no badges, no graph, no history before today', !pr.badges.length && !Object.keys(pr.families).length && pr.days.length === Number(done) && pr.days.every((x) => x.day === day), pr);
-		ok('today’s stack stays, so it can’t be played twice', n(`SELECT COUNT(*) n FROM bs_plays WHERE player = ? AND day = '${day}'`) === today && n('SELECT COUNT(*) n FROM bs_plays WHERE player = ?') === today);
-		ok('their old news goes', !db().prepare('SELECT 1 FROM bs_events WHERE player = ? AND day < ?').get(id, day));
-		ok('cards and opened packs stay', now.hand.length === cards && n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?') === packs);
-		ok('scoreboard places go', done || !(getDb().prepare("SELECT COUNT(*) n FROM game_scores WHERE user_id = ? AND game = 'brainstack'").get(me(who).user_id) as { n: number }).n);
+		const cards = G.today(me(who)).me.hand.length, packs = n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?'), friends = n('SELECT COUNT(*) n FROM bs_friends WHERE a = ?');
+		ok('(they’ve played today)', G.today(me(who)).finished);
+		// Played today as a guest in the same browser too: that mustn't slip into the gap.
+		const guest = () => G.playerFor(null, vid);
+		G.start(guest(), 0, day);
+		clock += 5000;
+		G.answer(guest(), 0, day, undefined);
+		G.restart(me(who), vid);
+		const now = G.today(me(who)), pr = G.profile(me(who));
+		ok('starting over: back to level 1', now.me.level === 1 && now.me.xp === 0 && now.me.skin === 'classic' && now.me.streak === 0 && now.me.best === 0 && now.me.days === 0, now.me);
+		ok('no badges, no graph, no history, no news', !pr.badges.length && !Object.keys(pr.families).length && !pr.days.length && !n('SELECT COUNT(*) n FROM bs_events WHERE player = ?'), pr);
+		ok('today’s stack is there to play again', !now.finished && !now.results.length && now.openRound === null && !now.cardUsed && !now.standing);
+		ok('they’re off today’s board, and every other', !G.boards(me(who)).today.some((r) => r.you) && !(getDb().prepare("SELECT COUNT(*) n FROM game_scores WHERE user_id = ? AND game = 'brainstack'").get(me(who).user_id) as { n: number }).n && !(getDb().prepare("SELECT COUNT(*) n FROM game_monthly WHERE user_id = ? AND game = 'brainstack'").get(me(who).user_id) as { n: number }).n);
+		ok('cards, opened packs and friends stay', now.me.hand.length === cards && n('SELECT COUNT(*) n FROM bs_packs WHERE player = ?') === packs && n('SELECT COUNT(*) n FROM bs_friends WHERE a = ?') === friends);
 		ok('nobody else is touched', JSON.stringify(db().prepare('SELECT player, total FROM bs_runs WHERE player <> ? ORDER BY day, player').all(id)) === others);
+		play(who, 1);
+		const again = G.today(me(who));
+		ok('played again, it counts', again.finished && again.me.streak === 1 && again.me.xp > 0 && G.boards(me(who)).today.some((r) => r.you && r.total > 0) && G.profile(me(who)).days.length === 1, again.me);
 		// And on they go: a new day counts from there.
 		clock += 86_400_000;
 		play(who, 1);
-		ok('and the next day carries on from there', G.today(me(who)).me.streak === Number(done) + 1 && G.today(me(who)).me.xp > 0, G.today(me(who)).me);
+		ok('and the next day carries on from there', G.today(me(who)).me.streak === 2, G.today(me(who)).me);
 	}
+	ok('retired rounds aren’t picked any more', !(db().prepare('SELECT rounds FROM bs_days').all() as { rounds: string }[]).some((x) => /"id":"meme"/.test(x.rounds)));
 	// Deleting an account takes its stacks with it.
 	getDb().prepare("DELETE FROM users WHERE id = 't5'").run();
 	ok('and its news, friends and reactions', ['bs_events', 'bs_reacts'].every((t) => !db().prepare(`SELECT 1 FROM ${t} WHERE player = 'u:t5'`).get()) && !db().prepare("SELECT 1 FROM bs_friends WHERE a = 'u:t5' OR b = 'u:t5'").get());

@@ -195,7 +195,7 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
   it. Nobody reads the new ones first, so players can report a mistake; three reports set a written question
   aside. `scripts/brainstack/bank.ts` shows how full each bank is, what's been written and what's been
   reported. Not covered: Sort It and Sorting Lab (too open to argument to check this way) and everything
-  that needs pictures or recordings (logos, memes, sounds, tunes, photos).
+  that needs pictures or recordings (logos, sounds, tunes, photos).
 - **Friends** (`src/lib/server/brainstack/social.ts`): tapping a player on a board opens their card (strengths,
   streak, badges), where they can be asked to be friends. The bell holds requests and a feed of best days,
   streaks, badges, podiums, promotions and rare cards (`events.ts`), which friends can react to. Cards need a
@@ -205,8 +205,8 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
 - **Captcha**'s letters are drawn stroke by stroke on the server, so the page never holds the answer. Its photos are
   Wikimedia Commons quality images, each looked at before use (`scripts/brainstack/fetch-captcha.mjs`) and
   credited after the round.
-- **Members** (`MEMBER_EMAILS`) can start their Brainstack progress over from their page. Today's stack, cards and
-  opened packs stay, so it can't be used to replay a day or farm packs.
+- **Members** (`MEMBER_EMAILS`) can start their Brainstack progress over from their page. Today's stack can then
+  be played again, and counts. Cards and opened packs stay, so it can't be used to farm packs.
   They can also try any kind of round from its settings. Nothing there counts, and This Week and On This Day are
   held back, since their questions are the ones the day's stack uses.
 - **Cards** are listed with their odds in `CARDS` (`src/lib/games/brainstack/types.ts`). All are played in a round
@@ -220,5 +220,5 @@ December 2026 (`FIRST_DAY` in `src/lib/server/brainstack/clock.ts`, stack number
   each file was made. Photos and logos are in `data/brainstack/pics`, recordings in
   `data/brainstack/sounds` (Wikimedia Commons, free licences; who made each is in `pics.json`,
   `logos.json` and `sounds.json`). Logos are their owners' trademarks, shown only to be named. Tunes are
-  all out of copyright, memes are our own stick-figure drawings, and Quick Sketch's judge is
+  all out of copyright, and Quick Sketch's judge is
   `src/lib/games/brainstack/sketch.ts` (it runs in the page: no AI service).

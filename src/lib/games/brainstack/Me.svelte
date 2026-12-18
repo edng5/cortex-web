@@ -40,7 +40,7 @@
 		t.me.private = on;
 		await post('private', { on }).catch(() => (t.me.private = !on));
 	}
-	// Members can start over: everything but their cards, friends and today's stack.
+	// Members can start over: everything but their cards and friends.
 	let over = $state<'' | 'ask' | 'busy' | 'done'>('');
 	let trouble = $state('');
 	async function restart() {
@@ -103,10 +103,10 @@
 		{#if t.me.vip}
 			<section class="panel set">
 				<h3>VIP</h3>
-				{#if over === 'done'}<p role="status">You’re back at the start. Good luck!</p>
+				{#if over === 'done'}<p role="status">You’re back at the start, and today’s stack is ready to play.</p>
 				{:else if over}
 					<p><b>Start over from nothing?</b></p>
-					<p class="soft small">Your level, streak, badges, history, strengths graph, league and leaderboard scores all go back to zero. Your cards, your friends and today’s stack stay. You can’t undo this.</p>
+					<p class="soft small">Your level, streak, badges, history, strengths graph, league and leaderboard scores all go back to zero, and you can play today’s stack again. Your cards and friends stay. You can’t undo this.</p>
 					{#if trouble}<p class="small" role="alert">{trouble}</p>{/if}
 					<div class="pair">
 						<button class="btn" onclick={restart} disabled={over === 'busy'}>{over === 'busy' ? 'Wiping…' : 'Yes, start over'}</button>

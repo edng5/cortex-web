@@ -4,7 +4,7 @@
 	import { FAMILIES, FAMILY_IDS, ROUNDS, type RoundId, info } from './types';
 
 	let { dev, finished, onpick, onhome }: { dev: boolean; /** Today's stack is done. */ finished: boolean; onpick: (id: RoundId, seed: string) => void; onhome: () => void } = $props();
-	const all = Object.keys(ROUNDS) as RoundId[];
+	const all = (Object.keys(ROUNDS) as RoundId[]).filter((id) => !info(id).retired);
 	/** Their questions are the stack's own, so they wait (the server says so too). */
 	const shut = (id: RoundId) => !dev && (id === 'news' || (id === 'onthisday' && !finished));
 	const seed = () => String(Math.floor(Math.random() * 1e9));

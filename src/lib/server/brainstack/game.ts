@@ -488,27 +488,19 @@ export function freshStart(p: Player) {
 }
 
 /**
- * Start over, as if today were the first day: level, streak, badges, history, graph, league and
- * scoreboard places all go. Today's stack stays as it was played (or it could be played again knowing
- * the answers), and so do the cards and the packs already opened, and friends.
+ * Start over from nothing: level, streak, badges, history, graph, league and scoreboard places all go, and
+ * today's stack with them, so it can be played again. Cards, packs already opened and friends stay.
+ * `vid`: their browser, where a stack played today before signing in would otherwise take its place.
  */
-export function restart(p: Player) {
+export function restart(p: Player, vid: string) {
 	tidy();
-	const d = db(), day = dayNow(), done = !!runOf(day, p.id)?.finished_at;
+	const d = db(), guest = guestId(vid);
 	d.transaction(() => {
-		d.prepare('DELETE FROM bs_runs WHERE player = ? AND day < ?').run(p.id, day);
-		d.prepare('DELETE FROM bs_plays WHERE player = ? AND day < ?').run(p.id, day);
-		d.prepare('DELETE FROM bs_badges WHERE player = ?').run(p.id);
-		d.prepare('DELETE FROM bs_leagues WHERE player = ?').run(p.id);
-		d.prepare('DELETE FROM bs_events WHERE player = ?').run(p.id);
-		d.prepare("UPDATE bs_players SET xp = 0, streak = ?, best = ?, days = ?, last_day = ?, skin = 'classic', tier = 0, fresh_at = ? WHERE id = ?").run(Number(done), Number(done), Number(done), done ? day : null, Date.now(), p.id);
+		for (const t of ['bs_runs', 'bs_plays', 'bs_badges', 'bs_leagues', 'bs_events']) d.prepare(`DELETE FROM ${t} WHERE player = ?`).run(p.id);
+		for (const t of ['bs_runs', 'bs_plays']) d.prepare(`DELETE FROM ${t} WHERE player = ? AND day = ?`).run(guest, dayNow());
+		d.prepare("UPDATE bs_players SET xp = 0, streak = 0, best = 0, days = 0, last_day = NULL, skin = 'classic', tier = 0, fresh_at = NULL WHERE id = ?").run(p.id);
 		if (p.user_id) clearScores(p.user_id, 'brainstack');
 	})();
-	if (done) {
-		const now = getPlayer(p.id)!;
-		if (p.user_id) joinLeague(now, day);
-		toBoards(now, day);
-	}
 }
 
 /** The welcome pack's place among the weekly ones. */

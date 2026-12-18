@@ -5,7 +5,7 @@ import path from 'node:path';
 import { error, json } from '@sveltejs/kit';
 import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
-import { ROUNDS, type RoundId } from '$lib/games/brainstack/types';
+import { ROUNDS, type RoundId, info } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
 import { Refused, addFriend, again, answer, bench, boards, flag, freshStart, mayPic, notYet, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
 import { geminiModel } from '$lib/server/gemini';
@@ -89,7 +89,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			case 'restart':
 				// Members only, whatever the page shows.
 				if (!locals.user?.isMember) error(403, 'Starting over is for members.');
-				restart(p);
+				restart(p, locals.visitorId);
 				return json({ ok: true });
 			case 'skin':
 				setSkin(p, String(b.id ?? ''));
@@ -117,7 +117,7 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				// Members may try any kind of round; everyone else gets the same answer as for a page that isn't there.
 				if (!dev && !locals.user?.isMember) break;
 				const id = String(b.id) as RoundId;
-				if (!(id in ROUNDS)) error(400, 'Which round?');
+				if (!(id in ROUNDS) || info(id).retired) error(400, 'Which round?');
 				const wait = dev ? null : notYet(p, id);
 				if (wait) error(400, wait);
 				const seed = String(b.seed ?? '1').slice(0, 20);

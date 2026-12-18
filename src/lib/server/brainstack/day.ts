@@ -31,7 +31,7 @@ export interface DayRound extends Puzzle {
 
 /** A round type waits this many days before it comes back. */
 const COOLDOWN = 4;
-const usable = (id: RoundId) => !!MAKERS[id] && (MAKERS[id]!.ready?.() ?? true);
+const usable = (id: RoundId) => !!MAKERS[id] && !info(id).retired && (MAKERS[id]!.ready?.() ?? true);
 
 /** The rules for a day: six rounds from at least four families, two at most from any; one the crowd
     scores; and one at most that's chess, about places, or has to be heard. */

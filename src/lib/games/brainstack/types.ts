@@ -31,6 +31,8 @@ export interface RoundInfo {
 	/** Only as the Capstone (the surprise on top of the stack). */
 	capstone?: boolean;
 	chess?: boolean;
+	/** Not picked for a stack any more; kept only so a stack already made with it can be finished. */
+	retired?: boolean;
 	/** About somewhere in the world (one of these a day at most: they're the hardest for most people). */
 	place?: boolean;
 }
@@ -97,7 +99,7 @@ export const ROUNDS = {
 	fillin: { name: 'Fill the Gap', family: 'words', ui: 'series', seconds: 50, rule: 'Pick the word that finishes the sentence.' },
 	// Visual
 	logo: { name: 'Logo Quiz', family: 'eye', ui: 'series', seconds: 45, rule: 'Whose logo is it?' },
-	meme: { name: 'Meme Check', family: 'eye', ui: 'series', seconds: 50, rule: 'Famous memes, acted out by stick figures.' },
+	meme: { name: 'Meme Check', family: 'eye', ui: 'series', seconds: 50, rule: 'Famous memes, acted out by stick figures.', retired: true },
 	draw: { name: 'Quick Sketch', family: 'eye', ui: 'draw', seconds: 45, rule: 'Draw it so the judge can tell what it is.' },
 	captcha: { name: 'Captcha', family: 'eye', ui: 'captcha', seconds: 75, rule: 'Read the letters, find the pictures. Prove you’re not a robot.' },
 	flash: { name: 'Flash Grid', family: 'eye', ui: 'flash', seconds: 40, rule: 'Memorise the pattern, then rebuild it.' },
