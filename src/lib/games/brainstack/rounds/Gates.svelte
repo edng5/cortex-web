@@ -1,11 +1,11 @@
 <!-- Switches on the left, gates to the right. Tap every gate that comes out on; its wires light up. -->
 <script lang="ts">
+	import GateKey from './GateKey.svelte';
 	import type { RoundProps } from './round';
 
 	let { puzzle: p, result, live, set, sfx }: RoundProps = $props();
 	let got = $state<number[]>([]);
 	const r = $derived(result?.reveal as { lit: number[]; got: number[] } | undefined);
-	const TELL = { AND: 'both on', OR: 'at least one on', XOR: 'exactly one on', NOT: 'flips it' } as Record<string, string>;
 	const kinds = $derived([...new Set<string>(p.gates.map((g: { kind: string }) => g.kind))]);
 	/** Where everything sits, on a page 340 by 330. */
 	const spots = $derived.by(() => {
@@ -37,11 +37,12 @@
 		<button class="gate" class:on={on(i + 4)} class:missed={r && r.lit.includes(i) && !r.got.includes(i)} class:wrong={r && !r.lit.includes(i) && r.got.includes(i)} style="left: {spots[i + 4][0] / 3.4}%; top: {spots[i + 4][1] / 3.3}%" onclick={() => tap(i)} aria-pressed={got.includes(i)}>{g.kind}</button>
 	{/each}
 </div>
-<p class="soft tell">{#each kinds as k (k)}<span><b>{k}</b> {TELL[k]}</span>{/each}</p>
-{#if r}<p class="soft tell">Filled gates are on. A white edge marks one you missed.</p>{/if}
+{#if r}<p class="soft tell">The lit gates are the ones that were on. A white edge marks one you missed, a red edge one that was off.</p>
+{:else}<p class="soft tell">{got.length ? `${got.length} tapped. Lit wires carry ON to the next gate.` : 'Start with the first column: tap a gate if its wires make it on.'}</p>{/if}
+<GateKey {kinds} />
 
 <style>
-	.board { position: relative; width: min(100%, 390px, 62cqh); margin: 0 auto; aspect-ratio: 340 / 330; border-radius: 20px; background: var(--panel); }
+	.board { position: relative; width: min(100%, 390px, max(264px, 41cqh)); margin: 0 auto; aspect-ratio: 340 / 330; border-radius: 20px; background: var(--panel); }
 	svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 	path { fill: none; stroke: var(--quiet); stroke-width: 4; stroke-linecap: round; transition: stroke 0.15s; }
 	path.on { stroke: var(--knowledge); }
@@ -53,6 +54,5 @@
 	.gate.on { background: var(--knowledge); color: var(--dark); }
 	.gate.missed { border-color: var(--ink); }
 	.gate.wrong { border-color: var(--bad); }
-	.tell { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 16px; padding-top: 12px; font-size: 14px; }
-	.tell b { color: var(--ink); }
+	.tell { text-align: center; padding: 6px 0 2px; font-size: 13.5px; }
 </style>

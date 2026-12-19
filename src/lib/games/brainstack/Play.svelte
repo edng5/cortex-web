@@ -60,6 +60,7 @@
 	import Piano from './rounds/Piano.svelte';
 	import Captcha from './rounds/Captcha.svelte';
 	import Pantry from './rounds/Pantry.svelte';
+	import GatesHow from './rounds/GatesHow.svelte';
 
 	const UIS: Record<Ui, Component<RoundProps>> = {
 		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, hanoi: Hanoi, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp, piano: Piano, captcha: Captcha, pantry: Pantry
@@ -365,13 +366,14 @@
 		</div>
 	{:else if phase === 'ready' && meta}
 		<!-- Nothing starts until Play is pressed, so there's time to read, breathe and turn the sound up. -->
-		<div class="centre intro">
+		<div class="centre intro" class:tall={meta.ui === 'gates'}>
 			<span class="soft small">{bench ? '' : cap ? 'The last one' : `Round ${i + 1} of ${PER_DAY}`}</span>
 			<span class="badge"><Icon name={meta.family} size={44} /></span>
 			{#if cap}<span class="capline">Capstone · worth {Math.round(100 * CAPSTONE_WORTH)}</span>{/if}
 			<h2>{meta.name}</h2>
 			<p class="rule">{meta.rule}</p>
 			<p class="soft small">{FAMILIES[meta.family].name} · {meta.seconds} seconds</p>
+			{#if meta.ui === 'gates'}<div class="how"><GatesHow /></div>{/if}
 			{#if loud}
 				<div class="listen" class:off={gameAudio.muted}>
 					<Icon name={gameAudio.muted ? 'muted' : 'sound'} size={26} />
@@ -533,6 +535,10 @@
 		padding: 24px;
 		text-align: center;
 	}
+	/* With instructions to read: from the top, and it scrolls if the screen's too short for it. */
+	.tall { justify-content: safe center; overflow-y: auto; gap: 8px; padding-block: 4px; }
+	.tall .badge { display: none; }
+	.tall .rule { font-size: 16px; }
 	.intro h2 {
 		font-size: 34px;
 	}

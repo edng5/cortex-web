@@ -223,7 +223,8 @@ const badge = (p: string, b: string, day: string) => db().prepare('INSERT OR IGN
 // ── What a player sees ──
 const handOf = (p: string): Card[] => db().prepare("SELECT id, kind FROM bs_cards WHERE player = ? AND used_day IS NULL ORDER BY CASE kind WHEN 'fresh' THEN -1 WHEN 'pass' THEN 0 WHEN 'peek' THEN 1 WHEN 'hint' THEN 2 ELSE 3 END, id").all(p) as Card[];
 export function nameOf(p: { id: string; user_id: string | null }): string {
-	if (!p.user_id) return 'Guest';
+	// (A number of their own, always the same, so one guest can be told from another.)
+	if (!p.user_id) return `Guest ${1000 + (parseInt(crypto.createHash('sha256').update(`name:${p.id}`).digest('hex').slice(0, 8), 16) % 9000)}`;
 	const n = getPlayerName(p.user_id);
 	if (n) return n;
 	const u = db().prepare('SELECT email_enc FROM users WHERE id = ?').get(p.user_id) as { email_enc: string } | undefined;
@@ -562,7 +563,7 @@ export function openPack(p: Player, which: 'weekly' | 'welcome' = 'weekly'): { c
 }
 
 // ── Boards, friends and the profile ──
-export interface Row { /** Their public id, if they have an account: for their card. */ id?: string; name: string; you: boolean; rank: number; total: number; grade?: string; card?: boolean; days?: number; move?: 'up' | 'down' | null; hidden?: boolean; streak?: number }
+export interface Row { /** Their public id, if they have an account: for their card (guests don't have one). */ id?: string; name: string; you: boolean; rank: number; total: number; grade?: string; card?: boolean; days?: number; move?: 'up' | 'down' | null; hidden?: boolean; streak?: number }
 export function boards(p: Player) {
 	tidy();
 	const day = dayNow(), week = weekOf(day), d = db();
@@ -571,7 +572,8 @@ export function boards(p: Player) {
 		return { ...(x?.user_id ? { id: pidOf(x) } : {}), name: nameOf(x ?? { id, user_id: null }) };
 	};
 	const ahead = d.prepare('SELECT COUNT(*) n FROM bs_runs WHERE day = ? AND finished_at IS NOT NULL AND total > ?');
-	const list = d.prepare('SELECT r.player, r.total, r.card FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.day = ? AND r.finished_at IS NOT NULL AND p.user_id IS NOT NULL ORDER BY r.total DESC, r.finished_at LIMIT 50').all(day) as { player: string; total: number; card: string | null }[];
+	// Guests are on it too (they're in the ranks either way), by their number.
+	const list = d.prepare('SELECT r.player, r.total, r.card FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.day = ? AND r.finished_at IS NOT NULL ORDER BY r.total DESC, r.player = ? DESC, r.finished_at LIMIT 50').all(day, p.id) as { player: string; total: number; card: string | null }[];
 	const todayRows = list.map((r): Row => ({ ...who(r.player), you: r.player === p.id, rank: 1 + (ahead.get(day, r.total) as { n: number }).n, total: r.total, grade: standing(day, r.total, r.player).grade, card: !!r.card }));
 	const mine = d.prepare('SELECT tier, grp FROM bs_leagues WHERE week = ? AND player = ?').get(week, p.id) as { tier: number; grp: number } | undefined;
 	let league = null;
@@ -581,7 +583,7 @@ export function boards(p: Player) {
 		league = { name: LEAGUES[mine.tier], tier: mine.tier, up, down, endsAt: Date.parse(addDays(week, 7)), rows: t.map((r, k): Row => ({ ...who(r.player), you: r.player === p.id, rank: k + 1, total: r.points, days: r.days, move: k < up ? 'up' : k >= t.length - down ? 'down' : null })) };
 	}
 	// All time: average finish (how far up the curve), for players with at least a week of days.
-	const all = (d.prepare('SELECT r.player, AVG(100 - r.top_pct) pct, COUNT(*) days FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.top_pct IS NOT NULL AND p.user_id IS NOT NULL GROUP BY r.player HAVING days >= 7 ORDER BY pct DESC LIMIT 50').all() as { player: string; pct: number; days: number }[]).map((r, k): Row => ({ ...who(r.player), you: r.player === p.id, rank: k + 1, total: Math.round(r.pct), days: r.days }));
+	const all = (d.prepare('SELECT r.player, AVG(100 - r.top_pct) pct, COUNT(*) days FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.top_pct IS NOT NULL GROUP BY r.player HAVING COUNT(*) >= 7 ORDER BY pct DESC LIMIT 50').all() as { player: string; pct: number; days: number }[]).map((r, k): Row => ({ ...who(r.player), you: r.player === p.id, rank: k + 1, total: Math.round(r.pct), days: r.days }));
 	const done = !!runOf(day, p.id)?.finished_at;
 	const friends: Row[] = !p.user_id
 		? []

@@ -229,6 +229,21 @@ for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES)]) {
 		}
 	}
 }
+// Key Dash: more keys, quicker and cleaner each score more, and hitting everything doesn't pay.
+{
+	const m = maker('tiles'), { pub, secret } = m.make(rng('keydash'), new Set()) as any, rows = secret.rows as number[];
+	/** So many right keys, this far apart, with a miss before every nth. */
+	const go = (n: number, gap: number, miss = 0) => rows.slice(0, n).flatMap((k, i) => [...(miss && i % miss === miss - 1 ? [[(k + 1) % 4, i * gap - 90]] : []), [k, i * gap]]);
+	const of = (a: unknown) => m.score(secret, a, { left: 0, crowd: none, pub }).base;
+	const mash = Array.from({ length: 300 }, (_, i) => [i % 4, i * 80]);
+	const t = { best: of(go(80, 300)), good: of(go(55, 430)), fewer: of(go(35, 430)), slower: of(go(55, 800)), sloppy: of(go(55, 430, 4)), beginner: of(go(25, 800, 6)), one: of(go(1, 300)), mash: of(mash), bare: of(rows.slice(0, 55)) };
+	console.log('Key Dash:', JSON.stringify(t));
+	const parts = (m.score(secret, go(55, 430, 9), { left: 0, crowd: none, pub }) as any);
+	if (t.best !== 100 || t.good < 70 || t.good > 88 || t.fewer >= t.good || t.slower >= t.good || t.sloppy >= t.good || t.beginner < 20 || t.beginner > 50 || t.one > 5 || t.mash > 15 || Math.abs(t.bare - t.good) > 15 || parts.reveal.parts.reduce((a: number, x: any) => a + x.got, 0) !== parts.base) {
+		bad++;
+		console.log('KEY DASH SCORES WRONG', t, parts);
+	}
+}
 // This Week publishes without anyone reading it first: its checks have to catch each kind of mistake.
 {
 	const src = 'The comet survey names the newly found moon of Uranus Puck II after a public vote.', notes = `* ${src}\n* Something else happened.`;

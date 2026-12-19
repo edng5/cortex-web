@@ -100,15 +100,35 @@ export const speed: Makers = {
 			return { key: name, pub: { rows, notes: rows.map((_, i) => tune[i % tune.length]), name }, secret: { rows } };
 		},
 		score(s: { rows: number[] }, answer) {
-			let at = 0, wrong = 0;
-			for (const t of list(answer, 400).map(num)) {
-				if (t === s.rows[at]) at++;
-				else if (t !== null) wrong++;
+			let at = 0, wrong = 0, last: number | null = null;
+			const gaps: number[] = [];
+			// (Each tap is the key and when it was; a bare key will do.)
+			for (const t of list(answer, 400)) {
+				const k = num(Array.isArray(t) ? t[0] : t), when = Array.isArray(t) ? num(t[1]) : null;
+				if (k === null) continue;
+				if (k === s.rows[at]) {
+					at++;
+					if (when !== null) {
+						if (last !== null) gaps.push(Math.max(0, when - last));
+						last = when;
+					}
+				} else wrong++;
 				if (at >= s.rows.length) break;
 			}
-			return { base: at ? clamp(Math.round((100 * (at - wrong * 1.5)) / 72)) : 0, you: `${at} keys${wrong ? `, ${wrong} miss${wrong > 1 ? 'es' : ''}` : ''}`, best: '72 for full marks', noSpeed: true, reveal: { at, wrong } };
+			const you = (pace: number, right: number) => `${at} key${at === 1 ? '' : 's'}, ${pace.toFixed(1)} a second, ${Math.round(right * 100)}% right`;
+			const best = '72 keys at 3 a second, with no misses';
+			if (!at) return { base: 0, you: 'No keys', best, noSpeed: true, reveal: { at, wrong } };
+			// Three things count: how many keys (40), how quickly one follows another (30), and how few misses (30).
+			// The pace is the middle gap between right keys, so one stumble doesn't spoil it.
+			const mid = gaps.sort((a, b) => a - b)[Math.floor(gaps.length / 2)], pace = Math.min(9.9, gaps.length >= 5 ? 1000 / Math.max(1, mid) : at / 25), right = at / (at + wrong);
+			const share = (v: number, lo: number, hi: number) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+			// (A handful of keys proves neither speed nor care; and hitting everything isn't playing.)
+			const enough = Math.min(1, at / 24), clean = share(right, 0.4, 0.8);
+			const keys = Math.round(40 * share(at, 0, 72) * clean), speed = Math.round(30 * share(pace, 1, 3) * enough * clean), care = Math.round(30 * share(right, 0.7, 1) * enough);
+			const parts = [{ name: 'Keys', got: keys, of: 40, say: `${at} of 72` }, { name: 'Speed', got: speed, of: 30, say: `${pace.toFixed(1)} a second` }, { name: 'Accuracy', got: care, of: 30, say: wrong ? `${Math.round(right * 100)}%, ${wrong} miss${wrong > 1 ? 'es' : ''}` : 'no misses' }];
+			return { base: clamp(keys + speed + care), you: you(pace, right), best, noSpeed: true, note: clean < 1 ? 'With under 80% right, keys and speed count for less.' : undefined, reveal: { at, wrong, parts } };
 		},
-		hint: () => 'On a keyboard, D F J K are the four keys.'
+		hint: () => 'On a keyboard, D F J K are the four keys. A miss costs more than a moment’s care.'
 	},
 	reflex: {
 		make(r) {

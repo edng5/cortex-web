@@ -11,7 +11,7 @@
 	const title = $derived(st ? `You’re ${nth(st.rank)} today` : t.me.streak > 1 ? `Keep your ${t.me.streak}-day streak` : 'Log in for a free pack');
 	const line = $derived(
 		st
-			? 'Guests aren’t on the leaderboards. Log in today and this result goes up under your name.'
+			? 'You’re on the board as a guest. Log in today and it goes up under your own name.'
 			: t.me.streak > 1
 				? 'It only lives in this browser for now. Log in and it’s safe, on every device.'
 				: 'Everything you’ve done so far comes with you.'
@@ -30,9 +30,9 @@
 	<ul>
 		<li><Icon name="cards" size={18} /> <span><b>A free welcome pack:</b> a Streak Shield, a rare card and one more</span></li>
 		<li><Icon name="plus" size={18} /> <span><b>Three cards every week,</b> not one</span></li>
-		<li><Icon name="trophy" size={18} /> <span><b>Leaderboards, leagues and friends</b></span></li>
+		<li><Icon name="trophy" size={18} /> <span><b>Your name on the leaderboards,</b> plus leagues and friends</span></li>
 	</ul>
-	<button class="btn wide" onclick={login}>{st ? 'Log in and claim your place' : 'Log in, it’s free'}</button>
+	<button class="btn wide" onclick={login}>{st ? 'Log in and put your name on it' : 'Log in, it’s free'}</button>
 </section>
 
 <style>

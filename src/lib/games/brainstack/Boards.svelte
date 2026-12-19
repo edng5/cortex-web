@@ -57,7 +57,7 @@
 						<h3><Icon name={f.family} size={18} /> {FAMILIES[f.family].name}</h3>
 						{#if f.rows.length}
 							<ol class="rows">
-								{#each f.rows as r, k (k)}<li><button class="row r{r.rank}" class:you={r.you} disabled={!r.id} onclick={() => onperson(r.id!)}><span class="rank num">{r.rank}</span><span class="who">{r.name}{#if r.you} (you){/if}</span><b class="num">{r.total.toLocaleString('en-US')}</b></button></li>{/each}
+								{#each f.rows as r, k (k)}<li><button class="row r{r.rank}" class:you={r.you} disabled={!r.id} onclick={() => onperson(r.id!)}><span class="rank num">{r.rank}</span><span class="who">{r.name}{r.you ? ' (you)' : ''}</span><b class="num">{r.total.toLocaleString('en-US')}</b></button></li>{/each}
 							</ol>
 						{:else}<p class="soft small">Nobody yet. {t.me.signedIn ? 'Finish a stack to take the lead.' : 'Log in to the site and finish a stack to take the lead.'}</p>{/if}
 						{#if f.you}<p class="soft small">You’re number {f.you.rank.toLocaleString('en-US')} with {f.you.total.toLocaleString('en-US')}.</p>{/if}
@@ -69,7 +69,7 @@
 						{#if tab === 'league' && b.league && i && r.move !== rows[i - 1].move && (r.move === 'down' || rows[i - 1].move === 'up')}<li class="cut" aria-hidden="true"></li>{/if}
 						<li><button class="row r{r.rank}" class:you={r.you} disabled={!r.id} onclick={() => onperson(r.id!)}>
 							<span class="rank num">{r.rank}</span>
-							<span class="who">{r.name}{#if r.you} (you){/if}{#if r.card}<span class="used" title="Used a card"><Icon name="cards" size={15} /></span>{/if}</span>
+							<span class="who">{r.name}{r.you ? ' (you)' : ''}{#if r.card}<span class="used" title="Used a card"><Icon name="cards" size={15} /></span>{/if}</span>
 							{#if r.streak}<span class="soft small num fl"><Icon name="flame" size={15} />{r.streak}</span>{/if}
 							{#if r.days && tab !== 'today'}<span class="soft small num">{r.days} day{r.days === 1 ? '' : 's'}</span>{/if}
 							{#if r.hidden}<span class="soft small">played</span>{:else if tab === 'friends' && !r.total}<span class="soft small">{b.done ? 'not yet' : '–'}</span>{:else}<b class="num">{r.total}{tab === 'all' ? '%' : ''}</b>{/if}
@@ -79,15 +79,15 @@
 				</ol>
 			{:else}
 				<div class="panel empty">
-					{#if tab === 'today'}<p>Nobody on the board yet. {t.me.signedIn ? 'Finish today’s stack to be the first.' : 'Log in to the site to appear here.'}</p>
+					{#if tab === 'today'}<p>Nobody on the board yet. Finish today’s stack to be the first.</p>
 					{:else if tab === 'league'}<p>{t.me.signedIn ? 'Finish a stack this week to join a league of up to 30 players at your level.' : 'Log in to the site to join a league.'}</p>
 					{:else if tab === 'friends'}<p>Log in to the site to add friends and compare grades.</p>
 					{:else}<p>After seven days of playing you’re ranked here by how you usually finish.</p>{/if}
 				</div>
 			{/if}
-			{#if tab !== 'friends' && (tab === 'best' ? b.families.some((f) => f.rows.length) : rows.length)}<p class="soft small">Tap a player to see their card.</p>{/if}
+			{#if tab !== 'friends' && (tab === 'best' ? b.families.some((f) => f.rows.length) : rows.length)}<p class="soft small">Tap a player to see their card.{rows.some((r) => !r.id) && tab !== 'best' ? ' Guests don’t have one.' : ''}</p>{/if}
 			{#if tab === 'all' && rows.length}<p class="soft small">The share of players each one usually beats, for anyone with at least seven days.</p>{/if}
-			{#if tab === 'today' && b.players > b.today.length}<p class="soft small">{b.players.toLocaleString("en-US")} player{b.players === 1 ? "" : "s"} finished today, guests included.</p>{/if}
+			{#if tab === 'today' && b.players > b.today.length}<p class="soft small">{b.players.toLocaleString("en-US")} player{b.players === 1 ? "" : "s"} finished today. These are the top {b.today.length}.</p>{/if}
 			{#if tab === 'friends' && b.code}
 				<form class="panel" onsubmit={add}>
 					<p>Your friend code is <b class="code">{b.code}</b></p>

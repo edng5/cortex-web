@@ -311,6 +311,24 @@ async function main() {
 	G.start(guest(), 0, day);
 	clock += 5000;
 	G.answer(guest(), 0, day, undefined);
+	{
+		// Guests are on today's board and the all-time one, by a number that's always the same, with no card to open.
+		const g = () => G.playerFor(null, 'visitor-guest-board');
+		for (let r = 0; r < 6; r++) {
+			G.start(g(), r, day);
+			clock += 4000;
+			G.answer(g(), r, day, answerFor(roundsFor(day)[r].id, roundsFor(day)[r].secret));
+		}
+		const rows = G.boards(g()).today, mine = rows.find((r) => r.you), seen = G.boards(me(10)).today.find((r) => r.name === mine?.name);
+		ok('a guest who finishes is on today’s board', !!mine && /^Guest \d{4}$/.test(mine.name) && !mine.id && mine.total > 0, rows);
+		ok('others see them by the same name', !!seen && !seen.you && seen.rank === mine?.rank, seen);
+		ok('nobody’s missing from its ranks', rows.every((r, k) => !k || r.rank === rows[k - 1].rank || r.rank === k + 1), rows.map((r) => r.rank));
+		ok('but leagues and categories are for accounts', !G.boards(g()).league && G.boards(me(10)).families.every((f) => f.rows.every((r) => !!r.id)));
+		for (let k = 1; k <= 7; k++) db().prepare('INSERT INTO bs_runs (day, player, started_at, finished_at, total, top_pct, grade) VALUES (?, ?, 0, 1, 600, 1, ?)').run(`2025-01-0${k}`, g().id, 'A');
+		ok('and with seven days, on the all-time one', G.boards(me(10)).all.some((r) => r.name === mine?.name && !r.id), G.boards(me(10)).all.slice(0, 3));
+		for (const t of ['bs_runs', 'bs_plays']) db().prepare(`DELETE FROM ${t} WHERE player = ?`).run(g().id);
+		db().prepare('DELETE FROM bs_players WHERE id = ?').run(g().id);
+	}
 	const joined = G.playerFor(user(0), 'visitor-guest-a');
 	ok('today’s go as a guest counts after signing in', G.today(joined).results.length === 1, G.today(joined).results.length);
 	ok('and the account keeps its streak', G.today(joined).me.streak === 16);
@@ -475,7 +493,7 @@ async function main() {
 		refuses('reacting to nothing', () => S.react(me(b), 999_999, '🔥'));
 		// Nothing sent out says who an account really is.
 		const sent = JSON.stringify([S.feed(me(a)), S.person(me(b), pid(a)), G.boards(me(a))]);
-		ok('accounts’ own ids never leave the server', !/"(id|player)":"u:/.test(sent) && !sent.includes(me(a).id) && !sent.includes(me(b).user_id!) && G.boards(me(a)).today.every((r) => !!r.id));
+		ok('accounts’ own ids never leave the server', !/"(id|player)":"u:/.test(sent) && !sent.includes(me(a).id) && !sent.includes(`"${me(b).user_id}"`) && G.boards(me(a)).today.every((r) => !!r.id || r.name.startsWith('Guest ')));
 		// Parting.
 		S.unfriend(me(a), pid(b));
 		ok('unfriending works both ways', rel(a, b) === 'none' && rel(b, a) === 'none' && !of(b, a).length && !of(a, b).length);

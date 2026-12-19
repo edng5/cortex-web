@@ -65,7 +65,7 @@ export const ROUNDS = {
 	outline: { name: 'Outline', family: 'knowledge', ui: 'series', seconds: 45, rule: 'Pick each country from its shape.', place: true },
 	border: { name: 'Border Hop', family: 'knowledge', ui: 'border', seconds: 90, rule: 'Cross land borders to get there. Fewer countries score more.', place: true },
 	// Logic
-	gates: { name: 'Logic Gates', family: 'logic', ui: 'gates', seconds: 60, rule: 'Follow the wires. Tap every gate that’s on.' },
+	gates: { name: 'Logic Gates', family: 'logic', ui: 'gates', seconds: 60, rule: 'ON and OFF flow left to right through the gates. Tap every gate that comes out on.' },
 	code: { name: 'Read the Code', family: 'logic', ui: 'series', seconds: 75, rule: 'Run it in your head. What does it show?' },
 	bools: { name: 'True Enough', family: 'logic', ui: 'series', seconds: 50, rule: 'AND, OR and NOT. Is the whole thing true?' },
 	route: { name: 'Shortest Route', family: 'logic', ui: 'route', seconds: 50, rule: 'Draw a loop through every stop. Shorter scores more.' },
@@ -74,7 +74,7 @@ export const ROUNDS = {
 	riddle: { name: 'Riddle Me', family: 'logic', ui: 'text', seconds: 60, rule: 'One riddle, one answer. A clue turns up halfway.' },
 	oddword: { name: 'Odd One Out', family: 'logic', ui: 'series', seconds: 60, rule: 'Three belong together. Tap the one that doesn’t.' },
 	sudoku: { name: 'Mini Sudoku', family: 'logic', ui: 'sudoku', seconds: 150, rule: '1 to 6 once in every row, column and box.' },
-	picture: { name: 'Picture Grid', family: 'logic', ui: 'nonogram', seconds: 90, rule: 'Fill the runs the numbers describe.' },
+	picture: { name: 'Picture Grid', family: 'logic', ui: 'nonogram', seconds: 150, rule: 'Fill the runs the numbers describe.' },
 	whoowns: { name: 'Who Owns What', family: 'logic', ui: 'who', seconds: 100, rule: 'Use the clues to match everyone up.' },
 	switchboard: { name: 'Switchboard', family: 'logic', ui: 'lights', seconds: 75, rule: 'Turn every light off. A tap flips its neighbours too.' },
 	slide: { name: 'Slide Tiles', family: 'logic', ui: 'slide', seconds: 90, rule: 'Put 1 to 8 in order. Fewer moves score more.' },
@@ -109,7 +109,7 @@ export const ROUNDS = {
 	oddone: { name: 'Odd Shape Out', family: 'eye', ui: 'choice', seconds: 40, rule: 'Tap the one that doesn’t match.' },
 	silhouette: { name: 'Silhouette', family: 'eye', ui: 'silhouette', seconds: 30, rule: 'Name it early, and name it exactly.' },
 	// Speed
-	tiles: { name: 'Key Dash', family: 'speed', ui: 'tiles', seconds: 25, rule: 'Hit the lit key in the bottom row, again and again.' },
+	tiles: { name: 'Key Dash', family: 'speed', ui: 'tiles', seconds: 25, rule: 'Hit the lit key in the bottom row. How many, how quickly and how cleanly all count.' },
 	reflex: { name: 'Reflex', family: 'speed', ui: 'reflex', seconds: 40, rule: 'Tap the moment it lights up. Leave the red ones alone.' },
 	snip: { name: 'Snip', family: 'speed', ui: 'snip', seconds: 60, rule: 'Cut the ropes so the block lands in the crate.' },
 	maze: { name: 'Maze Dash', family: 'speed', ui: 'maze', seconds: 45, rule: 'Draw your way out. Faster scores more.' },
