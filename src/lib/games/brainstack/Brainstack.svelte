@@ -62,7 +62,7 @@
 		if (was !== undefined && was !== loggedIn) void refresh();
 		was = loggedIn;
 	});
-	// Back after a while, or past midnight: today's may have changed.
+	// Back after a while, or past the reset: today's may have changed.
 	$effect(() => {
 		if (active && t && Date.now() + skew > t.resetsAt && screen !== 'play') void refresh();
 	});

@@ -13,7 +13,7 @@ import { clearScores, maskEmail, submitScore } from '$lib/server/scores';
 import {
 	BADGES, CAPSTONE_WORTH, CARDS, type Card, type CardId, FAMILY_IDS, type Family, type FinishInfo, HAND_MAX, LEAGUES, type Me, PER_DAY, ROUNDS, type RoundId, type RoundResult, SKINS, type Standing, type StartedRound, type Strengths, type Today, gradeFor, info, isA, levelOf, packSize
 } from '$lib/games/brainstack/types';
-import { addDays, dayNow, daysBetween, resetAt, stackNo, weekOf } from './clock';
+import { addDays, dayNow, dayOf, daysBetween, resetAt, stackNo, startOf, weekOf } from './clock';
 import { type DayRound, maker, roundsFor, sample, warm } from './day';
 import { type Crowd, type Scored, plain } from './kit';
 import { db } from './store';
@@ -241,7 +241,7 @@ function me(p: Player, day: string, today: string | null): Me {
 	const tier = lg?.tier ?? p.tier;
 	return {
 		signedIn: !!p.user_id, name: p.user_id ? getPlayerName(p.user_id) : null, streak, best: p.best, aStreak: aStreak(p.id, day, today), safe: p.last_day === day, shields: shieldsOf(p.id),
-		xp: p.xp, ...levelOf(p.xp), days: p.days, skin: p.skin, hand: handOf(p.id), packReady: !db().prepare('SELECT 1 FROM bs_packs WHERE player = ? AND week = ?').get(p.id, week), nextPackAt: Date.parse(addDays(week, 7)), bonusCards: p.bonus,
+		xp: p.xp, ...levelOf(p.xp), days: p.days, skin: p.skin, hand: handOf(p.id), packReady: !db().prepare('SELECT 1 FROM bs_packs WHERE player = ? AND week = ?').get(p.id, week), nextPackAt: startOf(addDays(week, 7)), bonusCards: p.bonus,
 		welcome: !!p.user_id && !db().prepare('SELECT 1 FROM bs_packs WHERE player = ? AND week = ?').get(p.id, WELCOME),
 		league: p.user_id ? { tier, name: LEAGUES[tier] } : null, news: unseen(p), private: !!p.hidden
 	};
@@ -312,7 +312,7 @@ export function start(p: Player, i: number, day: string, quiet = false): Started
 	return started(r, openPlay(p, i, day));
 }
 function openPlay(p: Player, i: number, day: string): Play {
-	// (A round begun just before midnight can still be finished just after.)
+	// (A round begun just before the reset can still be finished just after.)
 	if (day !== dayNow() && day !== addDays(dayNow(), -1)) no('That day is over.');
 	const pl = playsOf(day, p.id).find((x) => x.i === i);
 	if (!pl) throw new Refused('Start the round first.');
@@ -580,7 +580,7 @@ export function boards(p: Player) {
 	if (mine) {
 		const t = table(week, mine.tier, mine.grp), m = moves(t.length);
 		const up = mine.tier < LEAGUES.length - 1 ? m.up : 0, down = mine.tier > 0 ? m.down : 0;
-		league = { name: LEAGUES[mine.tier], tier: mine.tier, up, down, endsAt: Date.parse(addDays(week, 7)), rows: t.map((r, k): Row => ({ ...who(r.player), you: r.player === p.id, rank: k + 1, total: r.points, days: r.days, move: k < up ? 'up' : k >= t.length - down ? 'down' : null })) };
+		league = { name: LEAGUES[mine.tier], tier: mine.tier, up, down, endsAt: startOf(addDays(week, 7)), rows: t.map((r, k): Row => ({ ...who(r.player), you: r.player === p.id, rank: k + 1, total: r.points, days: r.days, move: k < up ? 'up' : k >= t.length - down ? 'down' : null })) };
 	}
 	// All time: average finish (how far up the curve), for players with at least a week of days.
 	const all = (d.prepare('SELECT r.player, AVG(100 - r.top_pct) pct, COUNT(*) days FROM bs_runs r JOIN bs_players p ON p.id = r.player WHERE r.top_pct IS NOT NULL GROUP BY r.player HAVING COUNT(*) >= 7 ORDER BY pct DESC LIMIT 50').all() as { player: string; pct: number; days: number }[]).map((r, k): Row => ({ ...who(r.player), you: r.player === p.id, rank: k + 1, total: Math.round(r.pct), days: r.days }));
@@ -651,7 +651,7 @@ export function profile(p: Player) {
 		days: runs.map((r) => ({ day: r.day, total: r.total, grade: r.grade ?? standing(r.day, r.total, p.id).grade })),
 		badges: d.prepare('SELECT badge, day FROM bs_badges WHERE player = ? ORDER BY day').all(p.id) as { badge: string; day: string }[],
 		bestTotal: Math.max(0, ...runs.map((r) => r.total)),
-		fresh: p.fresh_at ? new Date(p.fresh_at).toISOString().slice(0, 10) : null,
+		fresh: p.fresh_at ? dayOf(p.fresh_at) : null,
 		day
 	};
 }

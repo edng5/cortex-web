@@ -94,9 +94,9 @@ export function roundsFor(day: string): DayRound[] {
 	if (had) return had;
 	const row = db().prepare('SELECT rounds FROM bs_days WHERE day = ?').get(day) as { rounds: string } | undefined;
 	let rounds: DayRound[] | null = row ? JSON.parse(row.rounds) : null;
-	// A day still to come (so nobody has played it) is made afresh after a restart: its puzzles always
+	// A day still to come, that nobody has played, is made afresh after a restart: its puzzles always
 	// match the code that will mark them.
-	if (rounds && day > dayNow()) {
+	if (rounds && day > dayNow() && !db().prepare('SELECT 1 FROM bs_plays WHERE day = ? LIMIT 1').get(day)) {
 		rounds = null;
 		db().prepare('DELETE FROM bs_used WHERE day = ?').run(day);
 	}
@@ -127,7 +127,7 @@ export function roundsFor(day: string): DayRound[] {
 }
 
 let warmed = '';
-/** Have tomorrow's ready before midnight. */
+/** Have tomorrow's ready before the reset. */
 export function warm() {
 	const t = addDays(dayNow(), 1);
 	if (warmed === t) return;

@@ -15,7 +15,7 @@ const DAY = 86_400_000;
 async function main() {
 	const G = await import('../../src/lib/server/brainstack/game');
 	const { roundsFor } = await import('../../src/lib/server/brainstack/day');
-	const { dayNow } = await import('../../src/lib/server/brainstack/clock');
+	const { addDays, dayNow, dayOf, resetAt, startOf, weekOf } = await import('../../src/lib/server/brainstack/clock');
 	const { db } = await import('../../src/lib/server/brainstack/store');
 	const { sketchExample } = await import('../../src/lib/games/brainstack/sketch');
 	const { gradeFor, info, needsSound } = await import('../../src/lib/games/brainstack/types');
@@ -35,6 +35,19 @@ async function main() {
 			ok(what, err instanceof G.Refused, err);
 		}
 	};
+	// The day turns over at 1 am Eastern, summer and winter, and on the nights the clocks change.
+	for (const [day, at] of [['2026-12-20', '2026-12-20T06:00:00Z'], ['2027-07-04', '2027-07-04T05:00:00Z'], ['2027-03-14', '2027-03-14T06:00:00Z'], ['2027-03-15', '2027-03-15T05:00:00Z'], ['2027-11-07', '2027-11-07T05:00:00Z'], ['2027-11-08', '2027-11-08T06:00:00Z'], ['2027-01-01', '2027-01-01T06:00:00Z']]) {
+		const t = Date.parse(at);
+		ok(`${day} starts at 1 am Eastern`, startOf(day) === t && resetAt(addDays(day, -1)) === t && dayOf(t) === day && dayOf(t - 1) === addDays(day, -1), [new Date(startOf(day)).toISOString(), dayOf(t), dayOf(t - 1)]);
+	}
+	for (let t = Date.parse('2026-12-18T00:00:00Z'), end = t + 800 * DAY; t < end; t += 1_777_777) {
+		const d = dayOf(t);
+		if (!(startOf(d) <= t && t < resetAt(d))) {
+			ok('every moment is inside its own day', false, [new Date(t).toISOString(), d]);
+			break;
+		}
+	}
+	ok('weeks start on Monday', weekOf('2026-12-20') === '2026-12-14' && weekOf('2026-12-21') === '2026-12-21' && addDays('2026-12-31', 1) === '2027-01-01');
 	const N = 40;
 	db();
 	const { getDb } = await import('../../src/lib/server/db');
@@ -464,7 +477,7 @@ async function main() {
 		ok('friends’ news is there, and strangers’ isn’t', of(b, a).length > 0 && !of(b, e).length && of(b, b).length > 0);
 		ok('only what they’ve really done', of(b, a).every((x) => x.kind !== 'day' || x.shut || (x.total! >= 0 && !!x.grade)));
 		// Today's score waits until you've finished.
-		clock = Math.ceil(clock / 86_400_000) * 86_400_000 + 3_600_000;
+		clock = resetAt(dayNow()) + 3_600_000;
 		const now = dayNow();
 		play(a, 1);
 		S; db().prepare("INSERT INTO bs_events (player, kind, day, data, at) VALUES (?, 'day', ?, '{}', ?)").run(me(a).id, now, clock);

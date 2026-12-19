@@ -1,4 +1,4 @@
-<!-- The wait for the next weekly pack, counted down to the second. (Everyone's arrives on Monday, midnight UTC.) -->
+<!-- The wait for the next weekly pack, counted down to the second. (Everyone's arrives on Monday, at 1 am Eastern Time.) -->
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Icon from './Icon.svelte';
