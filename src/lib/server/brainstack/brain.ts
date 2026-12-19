@@ -11,14 +11,16 @@ export interface Sourced { q: string; options: string[]; right: number; source: 
 export const flat = (s: string) => ` ${s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[’'`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
 /** Things a light daily puzzle leaves alone, however well known. */
 const GRIM = /\b(kill(s|ed|ing)?|dead|death|die[sd]?|dying|deadly|fatal\w*|murder\w*|assassin\w*|massacre\w*|genocid\w*|war|wars|wartime|warfare|battle\w*|invasion|invade[sd]?|airstrikes?|strikes? on|missiles?|bomb\w*|explosion|shooting\w*|gunm[ae]n|shot|stabb\w*|attack\w*|terror\w*|hostage\w*|kidnap\w*|abduct\w*|rape\w*|sexual\w*|abus\w*|assault\w*|arrest\w*|convict\w*|sentenced|prison\w*|jail\w*|indict\w*|trial|guilty|lawsuit|crash\w*|collision|derail\w*|capsiz\w*|earthquakes?|floods?|flooding|landslides?|wildfires?|hurricane|cyclone|typhoon|tornado|famine|outbreak|epidemic|casualt\w*|injur\w*|wounded|victims?|missing|suicide|coup|militants?|militia|troops|rebels?|insurgen\w*|cartel|drug traffick\w*|protest\w*|riots?|impeach\w*|election\w*|referendum|prime minister|president|parliament\w*|opposition|far-right|far-left|abortion|sex|semen|sperm\w*|genital\w*|gonads?|testic\w*|penis\w*|vagin\w*|hymen|menstru\w*|orgasm\w*|porn\w*|erotic\w*)\b/i;
+/** Words that are only matter-of-fact where the body and its illnesses are the subject: heart attacks, flu shots. */
+const CLINICAL = /\b(injur\w*|wounded|attack\w*|shot|outbreak|epidemic|invade[sd]?|missing|trial)\b/gi;
 /** The first such word in a text, if any. (Titles that only sound it are fine.) */
-export const grim = (s: string): string | null => s.replace(/\b(star wars|god of war|gears of war|war and peace|the war of the worlds)\b/gi, ' ').match(GRIM)?.[0] ?? null;
+export const grim = (s: string, medical = false): string | null => (medical ? s.replace(CLINICAL, ' ') : s).replace(/\b(star wars|god of war|gears of war|war and peace|the war of the worlds)\b/gi, ' ').match(GRIM)?.[0] ?? null;
 export const rude = (s: string) => {
 	const words = flat(s).trim().split(' ');
 	return words.some((w) => BANNED_WORDS.includes(w) || BANNED_STEMS.some((b) => b.length >= 4 && w.includes(b)));
 };
 /** What's wrong with a question, or null if nothing is. */
-export function problem(x: Sourced, notes: string): string | null {
+export function problem(x: Sourced, notes: string, medical = false): string | null {
 	if (typeof x?.q !== 'string' || typeof x.source !== 'string' || !Array.isArray(x.options) || x.options.some((o) => typeof o !== 'string')) return 'not a question';
 	const opts = x.options.map(flat);
 	if (x.options.length !== 4 || new Set(opts).size !== 4 || opts.some((o) => !o.trim())) return 'needs four different options';
@@ -31,7 +33,7 @@ export function problem(x: Sourced, notes: string): string | null {
 	if (opts.some((o, i) => i !== x.right && src.includes(o))) return 'a wrong answer is in its sentence too';
 	if (flat(x.q).includes(right)) return 'the question gives the answer away';
 	const all = `${x.q} ${x.options.join(' ')} ${x.source}`;
-	const bad = grim(all);
+	const bad = grim(all, medical);
 	if (bad) return `not for this game (${bad})`;
 	if (rude(all)) return 'a rude word';
 	return null;

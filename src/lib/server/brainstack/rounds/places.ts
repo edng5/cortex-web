@@ -2,6 +2,7 @@
 // the API, under names that say nothing about where they were taken.
 import COUNTRIES from '../data/countries.json';
 import PICS from '../data/pics.json';
+import { type Touching, hopper, walk } from '$lib/games/brainstack/border';
 import { CITIES, COMPASS, COUNTRY_NAMES, HOPS, OUTLINES } from '../data/places';
 import { type Answer, type Ask, type Makers, answers, askAll, bearing, cap, clamp, fresh, hash, km, lastTwo, list, match, num, outOfFour, plain, scoreSeries, shipped, unused } from '../kit';
 
@@ -129,32 +130,32 @@ export const places: Makers = {
 		make(r, used) {
 			const [a, b] = fresh(r, HOPS, (x) => x.join('-'), used);
 			const [from, to] = r.chance(0.5) ? [a, b] : [b, a];
-			const way = route(from, to)!;
-			// The whole list of names, so the page can tell at once if two countries touch.
-			return { key: `${a}-${b}`, pub: { from: written(from), to: written(to), map: LAND.filter((c) => c.n.length).map((c) => [written(c.name), c.n.map(written), NAMED.find((x) => x.key === c.name)!.a.forms, c.c]) }, secret: { from, to, way } };
+			// The whole map, so the page can offer countries at every stop and tell at once if two touch.
+			const map: Touching[] = LAND.filter((c) => c.n.length).map((c) => [written(c.name), c.n.map(written)]), hop = hopper(map, written(from), written(to));
+			// The way to show is one that's offered at every stop.
+			const way = [from];
+			while (way.at(-1) !== to) way.push(find(hop.best(written(way.at(-1)!))[0])!);
+			return { key: `${a}-${b}`, pub: { from: written(from), to: written(to), map }, secret: { from, to, way } };
 		},
 		score(s: { from: string; to: string; way: string[] }, answer) {
-			let at = s.from, n = 0;
-			const trip = [at];
-			for (const t of list(answer, 40).map(String)) {
-				const c = find(t);
-				if (!c || !byName.get(at)!.n.includes(c)) break;
-				at = c;
-				trip.push(c);
-				n++;
-				if (at === s.to) break;
-			}
+			// Every pick in turn: '' is a step back, and names that aren't countries don't count.
+			const picks = list(answer, 80).flatMap((t) => (t === '' ? [''] : typeof t === 'string' ? (find(t) ?? []) : []));
+			const { trip, wrong } = walk(picks, s.from, s.to, (a, b) => byName.get(a)!.n.includes(b));
+			const at = trip.at(-1)!, n = trip.length - 1, off = wrong * 10, also = wrong ? `, ${wrong} wrong ${wrong === 1 ? 'pick' : 'picks'}` : '';
 			const min = s.way.length - 1;
 			const best = s.way.map(written).join(' → ');
 			const reveal = { way: s.way.map(written), trip: trip.map(written), at: s.way.map((c) => byName.get(c)!.c) };
 			if (at !== s.to) {
 				const left = (route(at, s.to)?.length ?? 99) - 1;
-				return { base: n ? clamp(Math.round(40 * (1 - left / min)), 0, 40) : 0, you: n ? `Got as far as ${written(at)}` : 'Didn’t set off', best, reveal };
+				return { base: n ? clamp(Math.round(40 * (1 - left / min)) - off, 0, 40) : 0, you: (n ? `Got as far as ${written(at)}` : 'Didn’t set off') + also, best, reveal };
 			}
-			return { base: n <= min ? 100 : clamp(Math.round(50 + 50 * (min / n) ** 1.6)), you: `${n} borders`, best, reveal };
+			return { base: clamp((n <= min ? 100 : Math.round(50 + 50 * (min / n) ** 1.6)) - off, 20, 100), you: `${n} ${n === 1 ? 'border' : 'borders'}${also}`, best, reveal };
 		},
 		hint: (s: { way: string[] }) => `Go through ${written(s.way[1])} first${s.way.length > 4 ? `, and ${written(s.way[Math.floor(s.way.length / 2)])} halfway` : ''}.`
 	}
 };
+/** For checks: the map's own name for a country. */
+export const mapName = (shown: string) => find(shown)!;
 /** For checks: every Border Hop has a route, and every name used exists. */
+export const borderHops = () => HOPS.flatMap(([a, b]) => [[a, b], [b, a]]).map(([a, b]) => ({ from: written(a), to: written(b), least: route(a, b)!.length - 1, map: LAND.filter((c) => c.n.length).map((c): Touching => [written(c.name), c.n.map(written)]) }));
 export const checkPlaces = () => ({ hops: HOPS.filter(([a, b]) => !byName.has(a) || !byName.has(b) || !route(a, b)), outlines: OUTLINES.filter((o) => !byName.has(o)), plain: plain('') });

@@ -15,7 +15,7 @@ import { GROUPS, LAB } from '../../src/lib/server/brainstack/data/science';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { problem } from '../../src/lib/server/brainstack/brain';
+import { grim, problem } from '../../src/lib/server/brainstack/brain';
 
 // (A database of its own, so the real one isn't touched.)
 process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'bs-check-')), 'check.db');
@@ -23,10 +23,12 @@ import { CROWD_MORE } from '../../src/lib/server/brainstack/data/crowd-more';
 import { rulingOf } from '../../src/lib/server/brainstack/judge';
 import { CROWD } from '../../src/lib/server/brainstack/data/knowledge';
 import CAPTCHA from '../../src/lib/server/brainstack/data/captcha.json';
+import { ANATOMY, HEALTH } from '../../src/lib/server/brainstack/data/body';
 import { CREATURES, MYTHS } from '../../src/lib/server/brainstack/data/lore';
 import { DISHES, LARDER } from '../../src/lib/server/brainstack/data/recipes';
 import { marks } from '../../src/lib/server/brainstack/rounds/words';
-import { checkPlaces } from '../../src/lib/server/brainstack/rounds/places';
+import { hopper, walk } from '../../src/lib/games/brainstack/border';
+import { borderHops, checkPlaces, mapName as key } from '../../src/lib/server/brainstack/rounds/places';
 
 const N = Number(process.argv[2] ?? 30);
 const none = { total: 0, count: () => 0 };
@@ -117,6 +119,49 @@ for (const [g, w, want] of [['allow', 'llama', '12100'], ['speed', 'erase', '101
 	console.log('MARKS WRONG', g, w, marks(g, w).join(''), 'not', want);
 }
 console.log('places', JSON.stringify(checkPlaces()));
+// Border Hop: at every stop there's a way on that keeps to a shortest trip, only some of what's offered
+// touches, and trying everything comes out well under knowing.
+{
+	const few: string[] = [];
+	let stops = 0, real = 0, offered = 0, guessing = 0, n = 0;
+	for (const { from, to, least, map } of borderHops()) {
+		const hop = hopper(map, from, to), trip = [from], r = rng(`hop${from}${to}`);
+		while (trip.at(-1) !== to) {
+			const at = trip.at(-1)!, offer = hop.offer(at, trip), yes = offer.filter((c) => hop.touches(at, c)), best = hop.best(at)[0];
+			stops++;
+			offered += offer.length;
+			real += yes.length;
+			if (offer.length !== 6 || new Set(offer).size !== 6 || !offer.includes(best) || yes.length > 3 || offer.some((c) => trip.includes(c))) few.push(`${at} (${from} to ${to}): ${offer.join(', ')}`);
+			if (!best) break;
+			trip.push(best);
+		}
+		if (trip.length - 1 !== least) few.push(`${from} to ${to}: ${trip.length - 1} not ${least}`);
+		// Someone who knows no borders: taps at random, steps back from dead ends.
+		const picks: string[] = [], tried = new Set<string>();
+		for (let k = 0; k < 60; k++) {
+			const w = walk(picks, from, to, hop.touches), at = w.trip.at(-1)!;
+			if (at === to) break;
+			const left = hop.offer(at, w.trip).filter((c) => !tried.has(`${at}|${c}`));
+			const c = left.length ? r.pick(left) : '';
+			if (c) tried.add(`${at}|${c}`);
+			picks.push(c);
+		}
+		const w = walk(picks, from, to, hop.touches);
+		n++;
+		guessing += maker('border').score({ from: key(from), to: key(to), way: trip.map(key) }, picks, { left: 1, crowd: none, pub: {} }).base;
+		if (w.trip.length < 1) few.push('lost');
+	}
+	console.log(`border hop: ${n} trips, ${(offered / stops).toFixed(1)} to pick from, ${(real / stops).toFixed(1)} of them touch, tapping at random gets ${Math.round(guessing / n)}`);
+	const [a] = borderHops(), hop = hopper(a.map, a.from, a.to), way = [a.from];
+	while (way.at(-1) !== a.to) way.push(hop.best(way.at(-1)!)[0]);
+	const secret = { from: key(a.from), to: key(a.to), way: way.map(key) }, mark = (x: string[]) => maker('border').score(secret, x, { left: 1, crowd: none, pub: {} }).base;
+	const miss = hop.offer(a.from, way.slice(0, 1)).find((c) => !hop.touches(a.from, c))!;
+	const got = [mark(way.slice(1)), mark([miss, ...way.slice(1)]), mark([way[1], '', ...way.slice(1)]), mark(way.slice(1, -1))];
+	if (few.length || got[0] !== 100 || got[1] !== 90 || got[2] !== 100 || got[3] < 20 || got[3] > 40 || guessing / n > 60) {
+		bad++;
+		console.log('BORDER HOP GOES WRONG', got, few.length, few.slice(0, 5));
+	}
+}
 // The lists themselves: nothing asked twice, and no right answer among the wrong ones.
 const twice = (name: string, a: string[]) => {
 	const d = a.filter((x, i) => a.indexOf(x) !== i);
@@ -181,7 +226,7 @@ for (const [name, , , has, not] of DISHES) {
 	}
 }
 twice('dishes', DISHES.map((d) => d[0]));
-for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES)]) {
+for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES), ...Object.entries(ANATOMY), ...Object.entries(HEALTH)]) {
 	clean(l, p.map((x) => x.slice(1)));
 	twice(l, p.map((x) => x[0]));
 }
@@ -263,6 +308,11 @@ for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES)]) {
 	for (const [what, change, ok] of cases) if ((problem({ ...q, ...change } as any, notes) === null) !== ok) {
 		bad++;
 		console.log('NEWS CHECK WRONG ABOUT', what, problem({ ...q, ...change } as any, notes));
+	}
+	// The health quizzes may speak of heart attacks and flu shots; nothing else may, and nobody dies in either.
+	if (grim('a heart attack', true) || grim('an injured knee', true) || !grim('a heart attack') || !grim('people killed in an attack', true)) {
+		bad++;
+		console.log('THE GRIM WORDS ARE WRONG');
 	}
 }
 console.log(bad ? `${bad} PROBLEMS` : 'ALL GOOD');

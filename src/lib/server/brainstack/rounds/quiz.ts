@@ -6,6 +6,7 @@ import HISTORY from '../data/history.json';
 import LOGOS from '../data/logos.json';
 import { MEMES } from '../data/memes';
 import { CAST, FLICKS, POKEMON, POP, type Shelf } from '../data/pop';
+import { ANATOMY, type Care, HEALTH, type Part } from '../data/body';
 import { CREATURES, type Era, MYTHS, type Tradition } from '../data/lore';
 import { GAPS, ODD, PHRASES } from '../data/quiz';
 import { DISHES, type Dish, LARDER } from '../data/recipes';
@@ -94,6 +95,10 @@ const decoys = <T extends { name: string; kind: string }>(r: Rng, right: T, all:
 	return [...same, ...rest].slice(0, n).map((x) => x.name);
 };
 
+/** What each part of the body quizzes is called on its questions. */
+const PARTS: Record<Part, string> = { Frame: 'Bones and muscles', Organs: 'Organs', Nerves: 'Brain and senses' };
+const CARES: Record<Care, string> = { Illness: 'Illness', Medicine: 'Medicine', Living: 'Healthy living' };
+
 export const quiz: Makers = {
 	lab: {
 		make(r, used) {
@@ -116,6 +121,20 @@ export const quiz: Makers = {
 	creatures: {
 		make(r, used) {
 			const asks = (Object.keys(CREATURES) as Era[]).flatMap((e) => unused(r, bank(`animal:${e}`, CREATURES[e]), (x) => hash(x[0]), used, 3).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: e === 'Living' ? 'Today' : 'Long ago' } })));
+			return askAll(r, r.shuffle(asks));
+		},
+		...four
+	},
+	anatomy: {
+		make(r, used) {
+			const asks = (Object.keys(ANATOMY) as Part[]).flatMap((k) => unused(r, bank(`body:${k}`, ANATOMY[k]), (x) => hash(x[0]), used, 2).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: PARTS[k] } })));
+			return askAll(r, r.shuffle(asks));
+		},
+		...four
+	},
+	health: {
+		make(r, used) {
+			const asks = (Object.keys(HEALTH) as Care[]).flatMap((k) => unused(r, bank(`health:${k}`, HEALTH[k]), (x) => hash(x[0]), used, 2).map(([q, right, ...wrong]): Ask => ({ q, right, wrong, key: hash(q), show: { tag: CARES[k] } })));
 			return askAll(r, r.shuffle(asks));
 		},
 		...four

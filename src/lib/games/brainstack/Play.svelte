@@ -66,7 +66,7 @@
 		text: Text, silhouette: Text, numbers: Numbers, years: Numbers, order: Order, series: Series, sudoku: Sudoku, nonogram: Nonogram, who: Who, lights: Lights, slide: Slide, gems: Gems, chess: Chess, knight: Knight, queens: Knight, target: Target, signs: Signs, biggest: Biggest, sprint: Sprint, coins: Coins, letters: Letters, guess: Guess, ladder: Ladder, lettergrid: LetterGrid, flash: Flash, spot: Spot, choice: Choice, cubes: Cubes, pin: Pin, compass: Compass, border: Border, clash: Clash, algebra: Algebra, gates: Gates, hanoi: Hanoi, route: Route, draw: Draw, tiles: Tiles, reflex: Reflex, snip: Snip, maze: Maze, steady: Steady, countup: CountUp, echo: Echo, tapback: TapBack, tuneup: TuneUp, piano: Piano, captcha: Captcha, pantry: Pantry
 	};
 	/** Rounds of questions, where there could be a mistake to report. */
-	const ASKED = new Set<RoundId>(['lab', 'myths', 'creatures', 'cooking', 'popquiz', 'facts', 'closest', 'crowdmind', 'rarepick', 'chartyear', 'whosang', 'emojihits', 'flicks', 'whoseworld', 'fillin', 'oddword', 'translate', 'riddle', 'linker', 'news', 'sortit', 'sorting', 'onthisday']);
+	const ASKED = new Set<RoundId>(['lab', 'myths', 'creatures', 'anatomy', 'health', 'cooking', 'popquiz', 'facts', 'closest', 'crowdmind', 'rarepick', 'chartyear', 'whosang', 'emojihits', 'flicks', 'whoseworld', 'fillin', 'oddword', 'translate', 'riddle', 'linker', 'news', 'sortit', 'sorting', 'onthisday']);
 	/** These finish by themselves, so there's nothing to lock in. */
 	const SELF = new Set<Ui>(['tiles', 'reflex', 'snip', 'maze', 'steady', 'countup', 'echo', 'tapback']);
 
