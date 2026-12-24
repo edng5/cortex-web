@@ -5,6 +5,7 @@
 -->
 <script lang="ts">
 	import { GAMES, type GameId } from '$lib/games/registry';
+	import { ambient } from '$lib/ambient.svelte';
 	import { session } from '$lib/session.svelte';
 	import MonthlyBoard from './MonthlyBoard.svelte';
 
@@ -44,6 +45,20 @@
 		} else message = r.message ?? 'Could not save that name.';
 	}
 	const askName = $derived(!!session.user && (editing || session.playerName === null));
+
+	/** The Wildbytes trailer: YouTube's player, only loaded while it's open (so closing it stops it). */
+	const TRAILER = 'iRcSi507fnA';
+	let trailer = $state<HTMLDialogElement>();
+	let watching = $state(false);
+	function watch() {
+		watching = true;
+		trailer?.showModal();
+	}
+	// (The site's background music rests while it's on.)
+	$effect(() => {
+		ambient.pause('trailer', watching);
+		return () => ambient.pause('trailer', false);
+	});
 </script>
 
 <div class="engine">
@@ -159,10 +174,39 @@
 <div class="side"><MonthlyBoard /></div>
 </div>
 <!-- The next big one: on show, greyed out, until it's ready. -->
-<button class="next-up" type="button" aria-disabled="true" aria-label="Wildbytes: coming soon">
-	<img src="/games/logos/wildbytes.svg" alt="" width="1315" height="407" />
-	<span>Coming soon</span>
-</button>
+<div class="next-up">
+	<div class="sign">
+		<img src="/games/logos/wildbytes.svg" alt="Wildbytes" width="1315" height="407" />
+		<span>Coming soon</span>
+	</div>
+	<button type="button" onclick={watch}><i aria-hidden="true">▶</i> Trailer</button>
+</div>
+<!-- (Escape, the cross or a click beside it closes it, and only it: not the pop-up it's in.) -->
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+<dialog
+	class="trailer"
+	bind:this={trailer}
+	aria-label="Wildbytes trailer"
+	data-esc-owner={watching ? '' : undefined}
+	onclose={() => (watching = false)}
+	onkeydown={(e) => e.stopPropagation()}
+	onclick={(e) => e.target === trailer && trailer?.close()}
+>
+	<div class="film">
+		<div class="bar">
+			<strong>Wildbytes: Cortex Core</strong>
+			<button type="button" aria-label="Close the trailer" onclick={() => trailer?.close()}>✕</button>
+		</div>
+		{#if watching}
+			<iframe
+				src="https://www.youtube-nocookie.com/embed/{TRAILER}?autoplay=1&rel=0&playsinline=1"
+				title="Wildbytes: Cortex Core trailer"
+				allow="autoplay; encrypted-media; fullscreen; picture-in-picture"
+				allowfullscreen
+			></iframe>
+		{/if}
+	</div>
+</dialog>
 </div>
 
 <style>
@@ -351,25 +395,28 @@
 	}
 	/* Wildbytes: a banner across the bottom, its logo faded back and the words over it. */
 	.next-up {
-		position: relative;
 		display: grid;
-		place-items: center;
+		justify-items: center;
+		gap: 10px;
 		width: 100%;
 		margin-top: 14px;
 		padding: 12px 16px;
 		border-radius: 12px;
 		border: 1px dashed rgba(148, 163, 184, 0.45);
 		background: linear-gradient(100deg, rgba(100, 116, 139, 0.16), rgba(10, 14, 26, 0.92) 45%, rgba(100, 116, 139, 0.16));
-		color: inherit;
-		font: inherit;
-		cursor: default;
 		overflow: hidden;
+	}
+	.next-up .sign {
+		position: relative;
+		width: 100%;
+		display: grid;
+		place-items: center;
 	}
 	.next-up img {
 		display: block;
 		width: auto;
 		max-width: 100%;
-		height: 104px;
+		height: 92px;
 		filter: grayscale(1);
 		opacity: 0.5;
 	}
@@ -386,10 +433,81 @@
 		color: #f1f5f9;
 		text-shadow: 0 2px 14px #05070d, 0 0 4px #05070d;
 		background: linear-gradient(transparent 32%, rgba(5, 7, 13, 0.62) 40% 60%, transparent 68%);
+		mask-image: linear-gradient(90deg, transparent, #000 30% 70%, transparent);
 	}
-	.next-up:focus-visible {
-		outline: 2px solid #94a3b8;
+	.next-up button {
+		display: inline-flex;
+		align-items: center;
+		gap: 8px;
+		min-height: 40px;
+		padding: 0 20px;
+		border: 0;
+		border-radius: 999px;
+		background: linear-gradient(100deg, #22d3ee, #818cf8 55%, #c084fc);
+		color: #05070d;
+		font: inherit;
+		font-size: 0.9rem;
+		font-weight: 800;
+		cursor: pointer;
+		box-shadow: 0 8px 26px -10px rgba(129, 140, 248, 0.9);
+		transition: transform 0.15s ease, filter 0.15s ease;
+	}
+	.next-up button i {
+		font-style: normal;
+		font-size: 0.72rem;
+	}
+	.next-up button:hover {
+		transform: translateY(-1px);
+		filter: brightness(1.1);
+	}
+	.next-up button:focus-visible,
+	.trailer button:focus-visible {
+		outline: 2px solid #f1f5f9;
 		outline-offset: 2px;
+	}
+	/* As big as fits with its title bar, always 16:9. */
+	.trailer {
+		width: min(94vw, 1120px, (100dvh - 84px) * 16 / 9);
+		max-width: none;
+		max-height: none;
+		margin: auto;
+		padding: 0;
+		border: 1px solid rgba(129, 140, 248, 0.5);
+		border-radius: 14px;
+		background: #05070d;
+		color: #e2e8f0;
+		overflow: hidden;
+		box-shadow: 0 30px 90px -20px #000;
+	}
+	.trailer::backdrop {
+		background: rgba(3, 5, 12, 0.82);
+	}
+	.trailer .bar {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		padding: 4px 4px 4px 14px;
+		font-size: 0.9rem;
+	}
+	.trailer .bar button {
+		width: 40px;
+		height: 40px;
+		border: 0;
+		border-radius: 10px;
+		background: none;
+		color: inherit;
+		font: inherit;
+		cursor: pointer;
+	}
+	.trailer .bar button:hover {
+		background: rgba(148, 163, 184, 0.18);
+	}
+	.trailer iframe {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		border: 0;
+		background: #000;
 	}
 	.game.soon {
 		--accent: #64748b;
