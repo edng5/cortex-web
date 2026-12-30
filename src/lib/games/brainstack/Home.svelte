@@ -8,8 +8,8 @@
 	import { clock } from './api';
 	import { FAMILIES, PER_DAY, type Today, packSize } from './types';
 
-	let { t, skew, next, sfx, onplay, onpack, onboards, onreset, onbench }: {
-		t: Today; skew: number; next: number; sfx: (n: string) => void; onplay: () => void; onpack: (which: 'weekly' | 'welcome') => void; onboards: () => void; onreset: () => void; onbench?: () => void;
+	let { t, skew, next, sfx, onplay, onpractice, onpack, onboards, onreset, onbench }: {
+		t: Today; skew: number; next: number; sfx: (n: string) => void; onplay: () => void; onpractice: () => void; onpack: (which: 'weekly' | 'welcome') => void; onboards: () => void; onreset: () => void; onbench?: () => void;
 	} = $props();
 
 	let now = $state(Date.now());
@@ -63,6 +63,15 @@
 			</p>
 		{/if}
 
+		<button class="btn plain wide" onclick={onpractice}><Icon name="target" /> Practice</button>
+
+		{#if t.me.waiting.length}
+			<button class="panel pack" onclick={() => onpack('weekly')}>
+				<span class="foil"><Icon name="cards" size={26} /></span>
+				<span><b>{t.me.waiting.length === 1 ? 'A new card is' : `${t.me.waiting.length} new cards are`} waiting</b><span class="soft small">Your hand is full. Choose which cards to keep</span></span>
+				<Icon name="next" />
+			</button>
+		{/if}
 		{#if t.me.welcome}
 			<button class="panel pack" onclick={() => onpack('welcome')}>
 				<span class="foil"><Icon name="cards" size={26} /></span>

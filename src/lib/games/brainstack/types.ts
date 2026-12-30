@@ -134,6 +134,11 @@ export const ROUNDS = {
 } satisfies Record<string, RoundInfo>;
 export type RoundId = keyof typeof ROUNDS;
 export const info = (id: RoundId): RoundInfo => ROUNDS[id];
+/** In practice the puzzle never changes, so the two that are about today say when they're from. */
+export const PRACTICE_RULES: Partial<Record<RoundId, string>> = {
+	onthisday: '21 December in history: events, birthdays and years.',
+	news: 'Questions from the news of mid-December 2026.'
+};
 /** Needs to be heard. Players who can't listen get a quiet round in its place. */
 export const needsSound = (id: RoundId | null | undefined) => !!id && ROUNDS[id].family === 'sound';
 
@@ -159,6 +164,8 @@ export const CARDS: Record<CardId, { name: string; text: string; rarity: Rarity;
 };
 /** Room for a welcome pack and a week's, opened together. (A Fresh Start doesn't take any.) */
 export const HAND_MAX = 6;
+/** What a card that's let go is worth. */
+export const CARD_XP = 40;
 /** Cards in a weekly pack: three with an account, one without; and one more after a full week. */
 export const packSize = (account: boolean, bonus: number) => (account ? 3 : 1) + Math.min(1, bonus);
 
@@ -307,6 +314,8 @@ export interface Me {
 	days: number;
 	skin: string;
 	hand: Card[];
+	/** From a pack, with the hand full: they choose what to let go before these can come in. */
+	waiting: Card[];
 	packReady: boolean;
 	/** The welcome pack is waiting: one for each account, the first time it's here. */
 	welcome: boolean;
@@ -316,6 +325,8 @@ export interface Me {
 	news: number;
 	/** Only friends can see their stats. */
 	private: boolean;
+	/** Their name's turned off: other players see "Anonymous" (friends still see it). */
+	anon: boolean;
 	/** On the members' list: may start their progress over. */
 	vip?: boolean;
 	league: { tier: number; name: string } | null;
@@ -350,7 +361,7 @@ export type Relation = 'you' | 'friend' | 'asked' | 'asks' | 'none';
 export type Strengths = Partial<Record<Family, { avg: number; n: number }>>;
 export type Person = { id: string; name: string; relation: Relation; level: number; skin: string; league: string; tier: number } & (
 	| { private: true }
-	| { private: false; streak: number; longest: number; days: number; best: number; families: Strengths; /** Yours, to set beside theirs. */ mine: Strengths; top: RoundId | null; recent: { day: string; grade: string }[]; badges: string[] }
+	| { private: false; streak: number; longest: number; days: number; best: number; families: Strengths; /** Yours, to set beside theirs. */ mine: Strengths; top: RoundId | null; /** Every day they've finished. */ calendar: { day: string; grade: string }[]; today: string; badges: string[] }
 );
 /** What friends can say to each other's news. */
 export const REACTS = ['🔥', '👏', '🤯', '💜', '😂'] as const;

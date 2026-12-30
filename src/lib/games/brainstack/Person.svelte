@@ -2,6 +2,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { session } from '$lib/session.svelte';
+	import Calendar from './Calendar.svelte';
 	import Icon from './Icon.svelte';
 	import Radar from './Radar.svelte';
 	import Stack from './Stack.svelte';
@@ -40,7 +41,6 @@
 		}
 		busy = false;
 	}
-	const tone = (g: string) => ({ A: 'sound', B: 'logic', C: 'knowledge', D: 'speed' })[g[0]];
 	const demo = [{ i: 0, base: 100 }, { i: 1, base: 70 }, { i: 2, base: 88 }] as never;
 	const DEMO = [{ family: 'knowledge' }, { family: 'logic' }, { family: 'words' }] as { family: Family }[];
 	const GEM = ['#9a9ea8', '#7f93b0', '#f1f2f5', '#ffb3d9', '#ffbe2e', '#37d688', '#8ce4ff', '#b5f0ff'];
@@ -75,7 +75,7 @@
 					<Radar families={p.families} versus={both ? p.mine : undefined} small />
 					<p class="soft small key">{#if both}<span><i class="them"></i> {p.name}</span><span><i class="me"></i> You</span>{/if}{#if p.top}<span>Best at <b>{info(p.top).name}</b></span>{/if}</p>
 				{:else}<p class="soft small key">No strengths to show just yet.</p>{/if}
-				{#if p.recent.length}<div class="grades" aria-label="Latest grades, newest first">{#each p.recent as d (d.day)}<span style="background: var(--{tone(d.grade)})">{d.grade}</span>{/each}</div>{/if}
+				{#if p.calendar.length}<section class="cal"><Calendar days={p.calendar} today={p.today} /></section>{/if}
 				{#if p.badges.length}<div class="badges">{#each p.badges.slice(0, 8) as b (b)}<span title={BADGES[b]?.text}>{BADGES[b]?.name ?? b}</span>{/each}{#if p.badges.length > 8}<span class="soft">+{p.badges.length - 8}</span>{/if}</div>{/if}
 			{/if}
 			{#if problem}<p class="small" role="alert">{problem}</p>{/if}
@@ -105,6 +105,7 @@
 	header :global(.row:has(.empty)) { display: none; }
 	h2 { margin: 0; font-size: 23px; line-height: 1.15; overflow-wrap: anywhere; }
 	.gem { display: inline-block; width: 10px; height: 10px; margin: 0 2px; border-radius: 3px; transform: rotate(45deg); }
+	.cal { padding: 2px 0 4px; }
 	dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 	dl div { display: grid; justify-items: center; padding: 10px 4px 9px; border-radius: 16px; background: var(--panel-2); font-size: 13px; }
 	dt { color: var(--key); line-height: 0; }
@@ -113,8 +114,6 @@
 	.key i { display: inline-block; width: 14px; height: 0; margin-right: 3px; vertical-align: middle; border-top: 3px solid var(--eye); }
 	.key i.me { border-top: 2px dashed var(--ink); }
 	.key b { color: var(--ink); }
-	.grades { display: flex; justify-content: center; gap: 6px; }
-	.grades span { display: grid; place-items: center; width: 38px; height: 34px; border-radius: 10px; color: var(--dark); font-size: 14px; font-weight: 800; }
 	.badges { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 	.badges span { padding: 4px 10px; border-radius: 9px; background: var(--panel-2); font-size: 13px; font-weight: 650; }
 	.closed { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 26px 10px; }

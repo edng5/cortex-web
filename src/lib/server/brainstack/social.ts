@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { type Feed, type FeedItem, LEAGUES, type Person, REACTS, type Relation, levelOf } from '$lib/games/brainstack/types';
 import { dayNow, stackNo, weekOf } from './clock';
 import type { EventKind } from './events';
-import { type Player, Refused, getPlayer, nameOf, runOf, standing, streakNow, strengths, tidy } from './game';
+import { type Player, Refused, getPlayer, nameOf, runOf, seenAs, standing, streakNow, strengths, tidy } from './game';
 import { db } from './store';
 
 const FRIENDS = 100, ASKS_A_DAY = 25;
@@ -22,7 +22,7 @@ function byPid(pid: string): Player {
 	const x = db().prepare('SELECT * FROM bs_players WHERE pid = ? AND user_id IS NOT NULL').get(pid) as Player | undefined;
 	return x ?? no('That player isn’t here any more.');
 }
-const friends = (a: string, b: string) => !!db().prepare('SELECT 1 FROM bs_friends WHERE a = ? AND b = ?').get(a, b);
+export const friends = (a: string, b: string) => !!db().prepare('SELECT 1 FROM bs_friends WHERE a = ? AND b = ?').get(a, b);
 const asked = (from: string, to: string) => (db().prepare('SELECT state FROM bs_asks WHERE asker = ? AND asked = ?').get(from, to) as { state: 'open' | 'no' } | undefined)?.state;
 const count = (p: string) => (db().prepare('SELECT COUNT(*) n FROM bs_friends WHERE a = ?').get(p) as { n: number }).n;
 function between(p: Player, x: Player): Relation {
@@ -50,8 +50,10 @@ export function person(p: Player, pid: string): Person {
 	const x = byPid(pid), day = dayNow(), relation = between(p, x), d = db();
 	// (This week's, if they've played this week; or the one they're in line for.)
 	const lg = d.prepare('SELECT tier FROM bs_leagues WHERE player = ? AND week = ?').get(x.id, weekOf(day)) as { tier: number } | undefined;
-	const open = { id: pid, name: nameOf(x), relation, level: levelOf(x.xp).level, skin: x.skin, league: LEAGUES[lg?.tier ?? x.tier], tier: lg?.tier ?? x.tier };
-	if (x.hidden && relation !== 'friend' && relation !== 'you') return { ...open, private: true };
+	// (Someone anonymous is only a name to their friends, and to anyone they've asked to be one.)
+	const veiled = !!x.anon && relation !== 'friend' && relation !== 'asks';
+	const open = { id: pid, name: veiled ? seenAs(x, p) : nameOf(x), relation, level: levelOf(x.xp).level, skin: x.skin, league: LEAGUES[lg?.tier ?? x.tier], tier: lg?.tier ?? x.tier };
+	if ((x.hidden || veiled) && relation !== 'friend' && relation !== 'you') return { ...open, private: true };
 	// Today's score stays out of it until you've finished yours.
 	const done = !!runOf(day, p.id)?.finished_at;
 	const runs = d.prepare(`SELECT day, total, grade FROM bs_runs WHERE player = ? AND finished_at IS NOT NULL ${done ? '' : 'AND day < ?'} ORDER BY day DESC LIMIT 400`).all(...(done ? [x.id] : [x.id, day])) as { day: string; total: number; grade: string | null }[];
@@ -59,7 +61,8 @@ export function person(p: Player, pid: string): Person {
 	return {
 		...open, private: false, streak: streakNow(x, day).streak, longest: x.best, days: x.days, best: Math.max(0, ...runs.map((r) => r.total)),
 		families, mine: strengths(p).families, top: kinds[0]?.id ?? null,
-		recent: runs.slice(0, 7).map((r) => ({ day: r.day, grade: r.grade ?? standing(r.day, r.total, x.id).grade })),
+		// (Every day they've finished, for their calendar; no scores, only grades.)
+		calendar: runs.map((r) => ({ day: r.day, grade: r.grade ?? standing(r.day, r.total, x.id).grade })), today: day,
 		badges: (d.prepare('SELECT badge FROM bs_badges WHERE player = ? ORDER BY day DESC').all(x.id) as { badge: string }[]).map((b) => b.badge)
 	};
 }
@@ -92,6 +95,7 @@ export function unfriend(p: Player, pid: string): { relation: Relation } {
 	d.prepare("DELETE FROM bs_asks WHERE asker = ? AND asked = ? AND state = 'open'").run(p.id, x.id);
 	return { relation: between(p, x) };
 }
+export const setAnon = (p: Player, on: boolean) => void db().prepare('UPDATE bs_players SET anon = ? WHERE id = ?').run(Number(on), p.id);
 export const setPrivate = (p: Player, on: boolean) => void db().prepare('UPDATE bs_players SET hidden = ? WHERE id = ?').run(Number(on), p.id);
 
 // ── The feed ──
@@ -117,7 +121,7 @@ export function feed(p: Player, before = Infinity): Feed {
 		let x = people.get(id);
 		if (!x) {
 			const row = getPlayer(id)!;
-			people.set(id, (x = { id: pidOf(row), name: nameOf(row) }));
+			people.set(id, (x = { id: pidOf(row), name: seenAs(row, p) }));
 		}
 		return x;
 	};
@@ -136,7 +140,7 @@ export function feed(p: Player, before = Infinity): Feed {
 		};
 	});
 	if (!first) return { asks: [], fresh: [], items, more: rows.length > PAGE };
-	const asks = (d.prepare("SELECT asker, at FROM bs_asks WHERE asked = ? AND state = 'open' ORDER BY at DESC LIMIT 60").all(p.id) as { asker: string; at: number }[]).map((a) => ({ who: who(a.asker), level: levelOf(getPlayer(a.asker)!.xp).level, at: a.at }));
+	const asks = (d.prepare("SELECT asker, at FROM bs_asks WHERE asked = ? AND state = 'open' ORDER BY at DESC LIMIT 60").all(p.id) as { asker: string; at: number }[]).map((a) => ({ who: { ...who(a.asker), name: nameOf(getPlayer(a.asker)!) }, level: levelOf(getPlayer(a.asker)!.xp).level, at: a.at }));
 	const made = (d.prepare('SELECT b, at FROM bs_friends WHERE a = ? AND at > ? ORDER BY at DESC LIMIT 20').all(p.id, since) as { b: string; at: number }[]).map((f) => ({ kind: 'friend' as const, who: who(f.b), at: f.at }));
 	const liked = (d.prepare('SELECT r.player, r.emoji, r.at, e.id, e.kind FROM bs_reacts r JOIN bs_events e ON e.id = r.event WHERE e.player = ? AND r.at > ? ORDER BY r.at DESC LIMIT 20').all(p.id, since) as { player: string; emoji: string; at: number; id: number; kind: EventKind }[]).map((r) => ({ kind: 'react' as const, who: who(r.player), emoji: r.emoji, at: r.at, to: r.kind, event: r.id }));
 	return { asks, fresh: [...made, ...liked].sort((a, b) => b.at - a.at), items, more: rows.length > PAGE };

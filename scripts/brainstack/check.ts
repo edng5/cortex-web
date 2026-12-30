@@ -2,7 +2,7 @@
 // the right answer scores 100, hints work, and a few hundred days of lineups keep to the rules.
 //   npx tsx scripts/brainstack/check.ts [puzzles of each kind]
 import { ROUNDS, type RoundId, info } from '../../src/lib/games/brainstack/types';
-import { fits, maker, lineup } from '../../src/lib/server/brainstack/day';
+import { fits, maker, lineup, practiceIds, practiceRound } from '../../src/lib/server/brainstack/day';
 import { answers, match, nearly, plain, rng } from '../../src/lib/server/brainstack/kit';
 import { isWord } from '../../src/lib/server/brainstack/rounds/words';
 import { logoIds, setDay } from '../../src/lib/server/brainstack/rounds/quiz';
@@ -314,5 +314,26 @@ for (const [l, p] of [...Object.entries(MYTHS), ...Object.entries(CREATURES), ..
 		bad++;
 		console.log('THE GRIM WORDS ARE WRONG');
 	}
+}
+// Practice: a puzzle of every kind that's still played, each one solvable, and none of them in a stack.
+{
+	const kinds = (Object.keys(ROUNDS) as RoundId[]).filter((id) => !info(id).retired), missing = kinds.filter((id) => !practiceIds.includes(id));
+	if (missing.length || practiceIds.length !== kinds.length) {
+		bad++;
+		console.log('NOT IN PRACTICE (run make-practice.ts)', missing);
+	}
+	for (const id of practiceIds) {
+		const m = maker(id), { pub, secret } = practiceRound(id) as any, ctx = { left: 0.5, crowd: none, pub };
+		const right = solve[id]?.(secret, pub) ?? (SERIES(id) ? secret.right : undefined);
+		const best = m.step ? m.score(secret, undefined, { ...ctx, steps: [(m.step(secret, [], secret.w) as any).step] }).base : right === undefined ? -1 : m.score(secret, right, ctx).base;
+		const none0 = m.score(secret, null, ctx).base, files = [pub.pic, ...(Array.isArray(pub.items) ? pub.items.flatMap((x: any) => [x.pic, x.clip && `!${x.clip}`]) : []), ...(Array.isArray(pub.steps) ? pub.steps.flatMap((s: any) => s.pics ?? []) : [])].filter(Boolean) as string[];
+		const gone = files.filter((f) => !fs.existsSync(f[0] === '!' ? `data/brainstack/sounds/${f.slice(1)}.mp3` : `data/brainstack/pics/${f}.jpg`));
+		// (Four kinds have no answer worked out here to try; and counting up at a steady pace isn't the best there is.)
+		if ((right !== undefined || m.step ? best < 80 : false) || none0 > 35 || gone.length) {
+			bad++;
+			console.log('PRACTICE PUZZLE WRONG', id, 'solved', best, 'blank', none0, 'missing', gone);
+		}
+	}
+	console.log(`practice: ${practiceIds.length} kinds`);
 }
 console.log(bad ? `${bad} PROBLEMS` : 'ALL GOOD');

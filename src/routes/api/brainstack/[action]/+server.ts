@@ -1,5 +1,5 @@
 // Brainstack's API: GET today, boards, profile, feed, person?id=…, pic?id=…, clip?id=…; POST start, answer, again, step, card, fresh, restart, peek,
-// pack, skin, friend (and, for members and while developing, bench). BRAINSTACK_OPEN=0 closes it, if it ever has to be.
+// pack, letgo, practice, skin, friend (and, for members and while developing, bench). BRAINSTACK_OPEN=0 closes it, if it ever has to be.
 import fs from 'node:fs';
 import path from 'node:path';
 import { error, json } from '@sveltejs/kit';
@@ -7,12 +7,12 @@ import { dev } from '$app/environment';
 import { env } from '$env/dynamic/private';
 import { ROUNDS, type RoundId, info } from '$lib/games/brainstack/types';
 import { rateLimit } from '$lib/server/ratelimit';
-import { Refused, addFriend, again, answer, bench, boards, consider, flag, freshStart, keepWide, mayPic, notYet, openPack, peek, playerFor, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
+import { Refused, addFriend, again, answer, bench, boards, consider, flag, freshStart, inPractice, keepWide, letGo, mayPic, notYet, openPack, peek, playerFor, practice, profile, restart, setSkin, start, step, today, useCard } from '$lib/server/brainstack/game';
 import { geminiModel } from '$lib/server/gemini';
 import { keepNews } from '$lib/server/brainstack/news';
 import { keepBanks } from '$lib/server/brainstack/write';
 import { captchaIds } from '$lib/server/brainstack/rounds/captcha';
-import { ask, feed, person, react, reply, seen, setPrivate, unfriend } from '$lib/server/brainstack/social';
+import { ask, feed, person, react, reply, seen, setAnon, setPrivate, unfriend } from '$lib/server/brainstack/social';
 import { picIds } from '$lib/server/brainstack/rounds/places';
 import { logoIds } from '$lib/server/brainstack/rounds/quiz';
 import { clipIds } from '$lib/server/brainstack/rounds/sound';
@@ -31,7 +31,7 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 	const p = playerFor(locals.user, locals.visitorId, false);
 	if (params.action === 'pic' || params.action === 'clip') {
 		const id = url.searchParams.get('id') ?? '', sound = params.action === 'clip';
-		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id) || captchaIds.has(id)) || !(dev || locals.user?.isMember || mayPic(p, id))) error(404, 'Nothing by that name.');
+		if (!(sound ? clipIds.has(id) : picIds.has(id) || logoIds.has(id) || captchaIds.has(id)) || !(dev || locals.user?.isMember || inPractice(id) || mayPic(p, id))) error(404, 'Nothing by that name.');
 		const file = path.resolve(process.cwd(), 'data/brainstack', sound ? `sounds/${id}.mp3` : `pics/${id}.jpg`);
 		return new Response(new Uint8Array(fs.readFileSync(file)), { headers: { 'content-type': sound ? 'audio/mpeg' : 'image/jpeg', 'cache-control': 'private, max-age=3600' } });
 	}
@@ -66,7 +66,8 @@ export const GET: RequestHandler = ({ params, locals, url, setHeaders }) => {
 
 export const POST: RequestHandler = async ({ params, locals, request }) => {
 	if (!open()) error(404, 'Brainstack is closed just now. Try again later.');
-	const p = playerFor(locals.user, locals.visitorId);
+	// (Practice leaves nothing behind, a new guest included.)
+	const p = playerFor(locals.user, locals.visitorId, params.action !== 'practice');
 	// Plenty for playing; only stops floods.
 	if (!rateLimit(`brainstack:${p.id}`, 240, 5 * 60_000)) error(429, 'Too fast. Wait a moment.');
 	const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
@@ -94,6 +95,8 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 				return json(peek(p, i, day, String(b.text ?? '')));
 			case 'pack':
 				return json(openPack(p, b.which === 'welcome' ? 'welcome' : 'weekly'));
+			case 'letgo':
+				return json(letGo(p, b.cards));
 			case 'fresh':
 				freshStart(p);
 				return json({ ok: true });
@@ -122,8 +125,22 @@ export const POST: RequestHandler = async ({ params, locals, request }) => {
 			case 'private':
 				setPrivate(p, b.on === true);
 				return json({ ok: true });
+			case 'anon':
+				setAnon(p, b.on === true);
+				return json({ ok: true });
 			case 'friend':
 				return json(addFriend(p, String(b.code ?? '')));
+			case 'practice': {
+				// Anyone, as often as they like: always the same puzzle, and nothing counts. (Nobody's asked
+				// about answers that aren't on the list, so practice can't use up the day's allowance.)
+				const id = String(b.id) as RoundId;
+				if (!Object.hasOwn(ROUNDS, id) || info(id).retired) error(400, 'Which round?');
+				if (b.hint) return json({ hint: practice.hint(id, '') });
+				if (Array.isArray(b.steps)) return json({ step: practice.steps(id, '', b.steps).at(-1) });
+				if (b.left === undefined) return json(practice.start(id));
+				const near = b.sure !== true ? practice.near(id, '', b.value) : [];
+				return json(near.length ? { near } : { result: practice.answer(id, '', b.value, Math.max(0, Math.min(1, Number(b.left) || 0))) });
+			}
 			case 'bench': {
 				// Members may try any kind of round; everyone else gets the same answer as for a page that isn't there.
 				if (!dev && !locals.user?.isMember) break;

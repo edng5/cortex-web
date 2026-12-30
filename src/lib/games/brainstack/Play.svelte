@@ -12,7 +12,7 @@
 	import { playNotes } from './listen';
 	import Report from './Report.svelte';
 	import { ApiError, type Settings, buzz, post } from './api';
-	import { CAPSTONE_WORTH, CARDS, FAMILIES, PER_DAY, type Card, type FinishInfo, type RoundId, type RoundResult, type StartedRound, type Today, type Ui, info, needsSound, tierFor } from './types';
+	import { CAPSTONE_WORTH, CARDS, FAMILIES, PER_DAY, PRACTICE_RULES, type Card, type FinishInfo, type RoundId, type RoundResult, type StartedRound, type Today, type Ui, info, needsSound, tierFor } from './types';
 	import type { RoundProps } from './rounds/round';
 	import Text from './rounds/Text.svelte';
 	import Numbers from './rounds/Numbers.svelte';
@@ -70,8 +70,8 @@
 	/** These finish by themselves, so there's nothing to lock in. */
 	const SELF = new Set<Ui>(['tiles', 'reflex', 'snip', 'maze', 'steady', 'countup', 'echo', 'tapback']);
 
-	let { t, i, bench = null, active, settings, sfx, ondone, onnext, onleave, onseen, onmusic }: {
-		t: Today; i: number; bench?: { id: RoundId; seed: string } | null; active: boolean; settings: Settings; sfx: (n: string) => void;
+	let { t, i, bench = null, active, settings, sfx, ondone, onnext, onagain, onleave, onseen, onmusic }: {
+		t: Today; i: number; bench?: { id: RoundId; seed: string; /** Practice: the one puzzle that's always the same. */ fixed?: boolean } | null; /** Practice: the same one once more. */ onagain?: () => void; active: boolean; settings: Settings; sfx: (n: string) => void;
 		ondone: (r: RoundResult, next?: RoundId, f?: FinishInfo) => void; onnext: () => void; /** Whether the theme may play just now. */ onmusic: (on: boolean) => void; onleave: () => void; onseen: (id: RoundId) => void;
 	} = $props();
 
@@ -107,6 +107,10 @@
 
 	const id = $derived(round?.id ?? bench?.id ?? t.lineup[i]?.id ?? null);
 	const meta = $derived(id ? info(id) : null);
+	const practice = $derived(!!bench?.fixed);
+	const rule = $derived(id ? ((practice && PRACTICE_RULES[id]) || info(id).rule) : '');
+	/** Where a round that isn't in the stack is played. */
+	const apart = $derived(practice ? 'practice' : 'bench');
 	const cap = $derived(!bench && i === PER_DAY - 1);
 	const leftMs = $derived(round ? Math.max(0, round.endsAt - now - skew) : 0);
 	const left = $derived(round ? Math.min(1, leftMs / (round.seconds * 1000)) : 1);
@@ -125,7 +129,7 @@
 		problem = '';
 		phase = 'loading';
 		try {
-			const r = bench ? await post<StartedRound>('bench', bench) : await post<StartedRound | { again: RoundResult }>('start', { i, day: t.day, quiet });
+			const r = bench ? await post<StartedRound>(apart, bench) : await post<StartedRound | { again: RoundResult }>('start', { i, day: t.day, quiet });
 			if ('again' in r) {
 				ondone(r.again);
 				result = r.again;
@@ -192,7 +196,7 @@
 		for (let tries = 0; ; tries++) {
 			try {
 				if (bench) {
-					const got = await post<{ result: RoundResult } | { near: string[] }>('bench', { ...bench, value: value ?? null, left: frac, sure });
+					const got = await post<{ result: RoundResult } | { near: string[] }>(apart, { ...bench, value: value ?? null, left: frac, sure });
 					if ('near' in got) return ask(got.near);
 					const r = got.result;
 					return show(round?.card === 'double' ? { ...r, score: r.score * 2, card: 'double' } : r);
@@ -287,7 +291,7 @@
 			round!.endsAt += 15000;
 			round!.seconds += 15;
 		}
-		if (c.kind === 'hint') round!.hint = (await post<{ hint: string }>('bench', { ...bench, hint: true })).hint;
+		if (c.kind === 'hint') round!.hint = (await post<{ hint: string }>(apart, { ...bench, hint: true })).hint;
 		say(c.kind === 'hint' ? round!.hint! : DID[c.kind]!);
 	}
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
@@ -308,7 +312,7 @@
 	/** One guess. (Trying a round out, nothing is kept on the server, so the earlier ones go along.) */
 	async function step(input: string): Promise<unknown> {
 		const past = (round!.steps ?? []) as { w: string }[];
-		const r = await (bench ? post<{ step: unknown }>('bench', { ...bench, steps: [...past.map((x) => x.w), input] }) : post<{ step: unknown }>('step', { i, day: t.day, value: input }));
+		const r = await (bench ? post<{ step: unknown }>(apart, { ...bench, steps: [...past.map((x) => x.w), input] }) : post<{ step: unknown }>('step', { i, day: t.day, value: input }));
 		round!.steps = [...past, r.step];
 		return r.step;
 	}
@@ -347,9 +351,9 @@
 
 <div class="play" class:shake={party === 4 && phase === 'result'} style="--key: var(--{meta?.family ?? 'knowledge'})">
 	<div class="head">
-		<button class="round-btn" onclick={onleave} aria-label="Back to today"><Icon name="close" /></button>
+		<button class="round-btn" onclick={onleave} aria-label={practice ? 'Back to practice' : 'Back to today'}><Icon name="close" /></button>
 		<div class="steps" aria-label="Round {i + 1} of {PER_DAY}">
-			{#if bench}<span class="soft small">Trying out</span>{:else}
+			{#if bench}<span class="soft small">{practice ? 'Practice' : 'Trying out'}</span>{:else}
 				{#each t.lineup as r, k (k)}
 					<i class:done={k < i || (k === i && phase === 'result')} class:now={k === i} style="--c: var(--{r.family ?? meta?.family ?? 'quiet'})"></i>
 				{/each}
@@ -362,7 +366,7 @@
 	{#if problem}
 		<div class="centre">
 			<p>{problem}</p>
-			<button class="btn" onclick={() => (round ? onleave() : begin())}>{round ? 'Back to today' : 'Try again'}</button>
+			<button class="btn" onclick={() => (round ? onleave() : begin())}>{!round ? 'Try again' : practice ? 'Back to practice' : 'Back to today'}</button>
 		</div>
 	{:else if phase === 'ready' && meta}
 		<!-- Nothing starts until Play is pressed, so there's time to read, breathe and turn the sound up. -->
@@ -371,7 +375,7 @@
 			<span class="badge"><Icon name={meta.family} size={44} /></span>
 			{#if cap}<span class="capline">Capstone · worth {Math.round(100 * CAPSTONE_WORTH)}</span>{/if}
 			<h2>{meta.name}</h2>
-			<p class="rule">{meta.rule}</p>
+			<p class="rule">{rule}</p>
 			<p class="soft small">{FAMILIES[meta.family].name} · {meta.seconds} seconds</p>
 			{#if meta.ui === 'gates'}<div class="how"><GatesHow /></div>{/if}
 			{#if loud}
@@ -397,7 +401,7 @@
 	{:else if Round && round && phase !== 'retry'}
 		<div class="name">
 			<b>{meta!.name}</b>
-			<span class="soft small">{meta!.rule}</span>
+			<span class="soft small">{rule}</span>
 		</div>
 		{#if round.hint && phase !== 'result'}<p class="hint"><Icon name="hint" size={18} /> {round.hint}</p>{/if}
 		<div class="body" class:over={phase === 'result'}>
@@ -415,13 +419,14 @@
 						<p><span class="soft">Best</span> {result.best}</p>
 						{#if result.note}<p class="soft small">{result.note}</p>{/if}
 						<p class="soft small">
-							{result.top ? 'Nobody has beaten that today' : `Ahead of ${result.beat}% of players`}{result.speed ? ` · +${result.speed} for speed` : ''}{cap ? ' · Capstone ×1.5' : ''}{result.card === 'double' ? ' · doubled' : ''}
+							{#if practice}Just practice, so it doesn’t count{:else}{result.top ? 'Nobody has beaten that today' : `Ahead of ${result.beat}% of players`}{/if}{result.speed ? ` · +${result.speed} for speed` : ''}{cap ? ' · Capstone ×1.5' : ''}{result.card === 'double' ? ' · doubled' : ''}
 						</p>
 					</div>
 					{#if !bench}<div class="tower"><Stack lineup={t.lineup} results={t.results} skin={t.me.skin} drop={i} width={92} /></div>{/if}
 				</div>
-				<button class="btn wide" onclick={onnext}>{bench ? 'Done' : cap ? 'See where you finished' : 'Next round'}</button>
-				{#if ASKED.has(round.id)}<Report puzzle={round.puzzle} {i} day={t.day} bench={!!bench} {sfx} />{/if}
+				{#if practice}<button class="btn plain wide again" onclick={onagain}>Play it again</button>{/if}
+				<button class="btn wide" onclick={onnext}>{practice ? 'Pick another puzzle' : bench ? 'Done' : cap ? 'See where you finished' : 'Next round'}</button>
+				{#if ASKED.has(round.id) && !practice}<Report puzzle={round.puzzle} {i} day={t.day} bench={!!bench} {sfx} />{/if}
 			</div>
 		{:else if maybe.length}
 			<div class="maybe" role="alertdialog" aria-label="Did you mean {maybe.join(' or ')}?">

@@ -157,6 +157,7 @@ async function main() {
 		refuses('answering twice', () => G.answer(p, 0, day, 'x'));
 		ok('a finished round comes back as its result', 'again' in G.start(p, 0, day));
 		clock -= 400_000;
+		const give0 = (i: number) => Number(db().prepare("INSERT INTO bs_cards (player, kind, got_at) VALUES (?, 'time', ?)").run(me(i).id, clock).lastInsertRowid);
 		// A pack: three different cards, once a week.
 		const pack = G.openPack(p);
 		ok('a pack holds three cards with an account', pack.cards.length === 3);
@@ -170,12 +171,55 @@ async function main() {
 			const w = G.openPack(me(k), 'welcome').cards.map((c) => c.kind);
 			ok('a shield, a rare one and another', w.length === 3 && new Set(w).size === 3 && w[0] === 'shield' && ['hint', 'peek', 'pass'].includes(w[1]), w);
 		}
-		ok('both packs together fit in a hand', (() => { const w = G.openPack(me(9)); return w.cards.every((c) => c.kept) && w.xp === 0 && G.today(me(9)).me.hand.length === 6; })());
+		ok('both packs together fit in a hand', (() => { const w = G.openPack(me(9)); return w.cards.every((c) => c.kept) && w.over === 0 && G.today(me(9)).me.hand.length === 6; })());
 		ok('it’s opened once, and the weekly one still waits', !G.today(me(8)).me.welcome && G.today(me(8)).me.packReady);
 		refuses('a second welcome pack', () => G.openPack(me(8), 'welcome'));
 		// Logging in for the first time: the guest's cards come along, and the welcome pack is there.
 		const had = G.today(guest()).me.hand.length, joined = G.today(G.playerFor(user(39), 'visitor-pack'));
 		ok('a guest’s cards come with them', joined.me.hand.length === had && had === 1 && joined.me.welcome && !joined.me.packReady, joined.me);
+		// More than a hand holds: the extra ones wait, and the player chooses which go.
+		{
+			const who = 31, hold = (n: number) => { for (let k = 0; k < n; k++) db().prepare("INSERT INTO bs_cards (player, kind, got_at) VALUES (?, 'time', ?)").run(me(who).id, clock); };
+			const m = () => G.today(me(who)).me, big = (c: { kind: string }) => c.kind !== 'fresh', full = () => m().hand.filter(big).length;
+			hold(5);
+			const w = G.openPack(me(who)), n = w.cards.filter(big).length, wait = m().waiting;
+			ok('with room for one, the rest wait', w.over === n - 1 && wait.length === n - 1 && full() === 6 && wait.every((c) => w.cards.some((x) => x.id === c.id && !x.kept)), [w, m().hand]);
+			refuses('another pack before choosing', () => G.openPack(me(who), 'welcome'));
+			ok('and it wasn’t used up', m().welcome);
+			refuses('playing a card that’s waiting', () => G.useCard(me(who), 0, day, wait[0].id));
+			const all = [...m().hand.filter(big), ...wait].map((c) => c.id), other = give0(32);
+			for (const [what, ids] of [['none', []], ['too few', all.slice(0, w.over - 1)], ['too many', all.slice(0, w.over + 1)], ['the same one twice', Array(w.over).fill(all[0])], ['somebody else’s', [other, ...all.slice(0, w.over - 1)]], ['nonsense', 'all'], ['nothing', undefined]] as [string, unknown][]) refuses(`letting ${what} go`, () => G.letGo(me(who), ids));
+			ok('and nothing went', full() === 6 && m().waiting.length === w.over);
+			// One old and the rest new.
+			const go = [m().hand.find((c) => c.kind === 'time')!.id, ...wait.slice(1).map((c) => c.id)], xp = me(who).xp;
+			ok('letting some go pays a little', G.letGo(me(who), go).xp === 40 * w.over && me(who).xp === xp + 40 * w.over);
+			ok('and leaves the ones they kept', full() === 6 && !m().waiting.length && m().hand.filter(big).every((c) => all.includes(c.id) && !go.includes(c.id)) && m().hand.some((c) => c.id === wait[0].id), m());
+			ok('once is enough', G.letGo(me(who), go).xp === 0 && full() === 6);
+			ok('nobody else’s went', !!db().prepare('SELECT 1 FROM bs_cards WHERE id = ?').get(other));
+			// A full hand and the welcome pack; then two cards get played before they choose.
+			const w2 = G.openPack(me(who), 'welcome'), n2 = w2.over;
+			ok('with no room at all, every card waits', n2 === w2.cards.filter(big).length && m().waiting.length === n2);
+			db().prepare('UPDATE bs_cards SET used_day = ? WHERE id IN (SELECT id FROM bs_cards WHERE player = ? AND used_day IS NULL AND waiting = 0 AND kind <> \'fresh\' LIMIT 1)').run(day, me(who).id);
+			ok('a card played makes room for one that’s waiting', full() === 6 && m().waiting.length === n2 - 1);
+			ok('and there’s one fewer to let go', G.letGo(me(who), m().waiting.map((c) => c.id)).xp === 40 * (n2 - 1) && !m().waiting.length && full() === 6);
+			// A waiting shield doesn't save a streak; the hand's does.
+			ok('shields count only in the hand', m().shields === m().hand.filter((c) => c.kind === 'shield').length);
+		}
+		// Practice: always the same, for anyone, and it leaves nothing behind.
+		{
+			const { practiceIds, practiceRound } = await import('../../src/lib/server/brainstack/day');
+			const rows = () => ['bs_plays', 'bs_runs', 'bs_players', 'bs_crowd', 'bs_rulings'].map((t) => (db().prepare(`SELECT COUNT(*) n FROM ${t}`).get() as { n: number }).n).join();
+			const was = rows(), one = practiceIds.map((id) => JSON.stringify(G.practice.start(id).puzzle));
+			clock += 3 * DAY;
+			ok('practice is the same puzzle days later', practiceIds.every((id, k) => JSON.stringify(G.practice.start(id).puzzle) === one[k]));
+			clock -= 3 * DAY;
+			ok('and marks answers', practiceIds.every((id) => { const r = G.practice.answer(id, '', answerFor(id, practiceRound(id).secret), 0.5); return r.base >= 0 && r.base <= 100 && !!r.best; }));
+			ok('and has a hint for each', practiceIds.every((id) => G.practice.hint(id, '').length > 5));
+			G.practice.start('sudoku');
+			ok('and keeps nothing', rows() === was && G.playerFor(null, 'visitor-practice', false).id.startsWith('g:') && rows() === was, [was, rows()]);
+			const shown = practiceIds.flatMap((id) => { const p = practiceRound(id).pub as any; return [p.pic, ...(Array.isArray(p.items) ? p.items.flatMap((x: any) => [x.pic, x.clip]) : []), ...(Array.isArray(p.steps) ? p.steps.flatMap((s: any) => s.pics ?? []) : [])].filter(Boolean); });
+			ok('its pictures and recordings are open to anyone', shown.length > 25 && shown.every((x) => G.inPractice(x)) && !G.inPractice('nothing'), shown.length);
+		}
 		db().exec("DELETE FROM bs_packs WHERE player <> 'u:t0'; DELETE FROM bs_cards");
 		refuses('a second pack the same week', () => G.openPack(me(0)));
 		// Cards, each on its own round of another player.
@@ -467,11 +511,31 @@ async function main() {
 		ok('a request can be taken back', bell(b) >= 1 && S.unfriend(me(e), pid(b)).relation === 'none' && !S.feed(me(b)).asks.length);
 		// Other players' cards.
 		const card = S.person(me(e), pid(a)) as any;
-		ok('anyone can see a card', !card.private && card.days > 0 && card.badges.length > 0 && Object.keys(card.families).length > 0 && card.recent.length > 0, card);
+		ok('anyone can see a card', !card.private && card.days > 0 && card.badges.length > 0 && Object.keys(card.families).length > 0 && card.calendar.length > 0, card);
 		S.setPrivate(me(a), true);
 		const shut = S.person(me(e), pid(a)) as any, mate = S.person(me(b), pid(a)) as any;
 		ok('unless it’s private', shut.private && shut.days === undefined && shut.families === undefined && shut.badges === undefined && !mate.private && mate.days > 0, shut);
 		S.setPrivate(me(a), false);
+		// Without a name: "Anonymous" to everybody but friends, on every board.
+		{
+			const { getBoard, getMonthly, getAllTime } = await import('../../src/lib/server/scores');
+			getDb().prepare("INSERT OR REPLACE INTO player_names (user_id, name, name_key, updated_at) VALUES (?, 'Marigold', 'marigold', 0)").run(`t${a}`);
+			const sees = (i: number) => JSON.stringify([G.boards(me(i)), S.feed(me(i))]), menu = () => JSON.stringify([getBoard('brainstack', null, 'all', 50), getBoard('brainstack', null, 'month', 50), getMonthly().games.brainstack, getAllTime().games.brainstack]);
+			ok('a name shows by default', sees(e).includes('Marigold') && sees(b).includes('Marigold') && menu().includes('Marigold') && (S.person(me(e), pid(a)) as any).name === 'Marigold', [sees(e).length, menu().slice(0, 200)]);
+			S.setAnon(me(a), true);
+			const theirs = pid(a), veiled = S.person(me(e), theirs) as any;
+			ok('turned off, strangers see Anonymous', !sees(e).includes('Marigold') && sees(e).includes('Anonymous') && !sees(e).includes(theirs), sees(e).match(/.{60}Marigold/)?.[0]);
+			ok('so do guests', !JSON.stringify(G.boards(G.playerFor(null, 'visitor-nosy'))).includes('Marigold'));
+			ok('and the games menu', !menu().includes('Marigold') && menu().includes('Anonymous'));
+			ok('an old link to their card says nothing', veiled.name === 'Anonymous' && veiled.private && veiled.days === undefined, veiled);
+			ok('friends still see the name', sees(b).includes('Marigold') && (S.person(me(b), theirs) as any).name === 'Marigold');
+			ok('they’re told it’s off, and still know themselves', G.today(me(a)).me.anon && G.today(me(a)).me.name === 'Marigold' && G.boards(me(a)).today.concat(G.boards(me(a)).all).filter((r) => r.you).every((r) => r.name === 'Anonymous') && G.boards(me(a)).friends.find((r) => r.you)!.name === 'Marigold');
+			S.ask(me(a), pid(e));
+			ok('whoever they ask to be friends is told who’s asking', S.feed(me(e)).asks.some((x) => x.who.name === 'Marigold') && (S.person(me(e), theirs) as any).name === 'Marigold');
+			S.unfriend(me(a), pid(e));
+			S.setAnon(me(a), false);
+			ok('and it can be turned back on', sees(e).includes('Marigold') && menu().includes('Marigold') && !G.today(me(a)).me.anon);
+		}
 		// The feed.
 		const of = (i: number, j: number) => S.feed(me(i)).items.filter((x) => x.who.id === pid(j));
 		ok('friends’ news is there, and strangers’ isn’t', of(b, a).length > 0 && !of(b, e).length && of(b, b).length > 0);
@@ -483,11 +547,11 @@ async function main() {
 		S; db().prepare("INSERT INTO bs_events (player, kind, day, data, at) VALUES (?, 'day', ?, '{}', ?)").run(me(a).id, now, clock);
 		const early = of(b, a)[0], own = of(a, a)[0];
 		ok('a friend’s score today stays shut until yours is in', early.shut === true && early.total === undefined && early.grade === undefined && own.total! > 0, early);
-		const before = (S.person(me(b), pid(a)) as any).recent.map((x: any) => x.day);
+		const before = (S.person(me(b), pid(a)) as any).calendar.map((x: any) => x.day);
 		ok('on their card too', !before.includes(now));
 		play(b, 0.5);
 		const late = of(b, a)[0];
-		ok('then it’s there', !late.shut && late.total! > 0 && !!late.grade && (S.person(me(b), pid(a)) as any).recent[0].day === now, late);
+		ok('then it’s there', !late.shut && late.total! > 0 && !!late.grade && (S.person(me(b), pid(a)) as any).calendar[0].day === now, late);
 		// Reactions.
 		S.seen(me(a));
 		clock += 1000;

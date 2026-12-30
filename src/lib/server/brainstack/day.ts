@@ -16,6 +16,7 @@ import { speed } from './rounds/speed';
 import { sound } from './rounds/sound';
 import { newsSettled } from './news';
 import { db } from './store';
+import PRACTICE from './data/practice.json';
 
 const MAKERS: Makers = { ...knowledge, ...logic, ...math, ...words, ...eye, ...places, ...quiz, ...reason, ...speed, ...sound, ...captcha };
 export const maker = (id: RoundId): Maker => {
@@ -85,7 +86,20 @@ function standIn(r: Rng, ids: RoundId[], recent: RoundId[][]): RoundId {
 	return r.pick(rested.length ? rested : all);
 }
 
-const usedKeys = (type: RoundId) => new Set((db().prepare('SELECT key FROM bs_used WHERE type = ? ORDER BY day').all(type) as { key: string }[]).map((x) => x.key));
+// ── Practice: one puzzle of each kind, always the same (made by scripts/brainstack/make-practice.ts) ──
+const FIXED = PRACTICE as unknown as Partial<Record<RoundId, Puzzle>>;
+export function practiceRound(id: RoundId): DayRound {
+	const p = FIXED[id];
+	if (!p) throw new Error('That one isn’t in practice.');
+	return { id, ...p };
+}
+export const practiceIds = Object.keys(FIXED) as RoundId[];
+
+/** What's been played, longest ago first; and what's in practice, as if it had just been: a stack never holds a puzzle everyone can try beforehand. */
+const usedKeys = (type: RoundId) => {
+	const open = FIXED[type]?.key.split('+') ?? [];
+	return new Set([...(db().prepare('SELECT key FROM bs_used WHERE type = ? ORDER BY day').all(type) as { key: string }[]).map((x) => x.key).filter((k) => !open.includes(k)), ...open]);
+};
 
 const held = new Map<string, DayRound[]>();
 /** The day's puzzles, made the first time they're needed. */

@@ -85,7 +85,7 @@
 					{:else}<p>After seven days of playing you’re ranked here by how you usually finish.</p>{/if}
 				</div>
 			{/if}
-			{#if tab !== 'friends' && (tab === 'best' ? b.families.some((f) => f.rows.length) : rows.length)}<p class="soft small">Tap a player to see their card.{rows.some((r) => !r.id) && tab !== 'best' ? ' Guests don’t have one.' : ''}</p>{/if}
+			{#if tab !== 'friends' && (tab === 'best' ? b.families.some((f) => f.rows.length) : rows.length)}<p class="soft small">Tap a player to see their card.{rows.some((r) => !r.id) && tab !== 'best' ? ' Guests and anonymous players don’t have one.' : ''}</p>{/if}
 			{#if tab === 'all' && rows.length}<p class="soft small">The share of players each one usually beats, for anyone with at least seven days.</p>{/if}
 			{#if tab === 'today' && b.players > b.today.length}<p class="soft small">{b.players.toLocaleString("en-US")} player{b.players === 1 ? "" : "s"} finished today. These are the top {b.today.length}.</p>{/if}
 			{#if tab === 'friends' && b.code}

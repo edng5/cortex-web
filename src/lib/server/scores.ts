@@ -5,6 +5,7 @@
 // (e.g. "edw•••@gmail.com").
 import { getDb } from './db';
 import { decrypt } from './crypto';
+import { db as brainstack } from './brainstack/store';
 
 /** Boards per game, and a score far above anything reachable (higher = tampered, rejected). */
 export const GAMES = {
@@ -92,8 +93,11 @@ export function clearScores(userId: string, game: GameId) {
 
 const monthOf = (ms: number) => new Date(ms).toISOString().slice(0, 7);
 
-type Row = { score: number; level: number | null; email_enc: string; name: string | null };
-const entry = (r: Row): BoardEntry => ({ name: rowName(r), score: r.score, ...(r.level != null ? { level: r.level } : {}) });
+type Row = { user_id: string; score: number; level: number | null; email_enc: string; name: string | null };
+const NOBODY = new Set<string>();
+/** Players who've turned their name off (Brainstack has a switch for it, for its own boards). */
+const nameless = (game: GameId) => (game === 'brainstack' ? new Set(brainstack().prepare('SELECT user_id FROM bs_players WHERE anon = 1 AND user_id IS NOT NULL').pluck().all() as string[]) : NOBODY);
+const entry = (hidden: Set<string>) => (r: Row): BoardEntry => ({ name: hidden.has(r.user_id) ? 'Anonymous' : rowName(r), score: r.score, ...(r.level != null ? { level: r.level } : {}) });
 
 /** Display name for a board row: the chosen leaderboard name, else the masked email. */
 function rowName(r: { name: string | null; email_enc: string }): string {
@@ -130,7 +134,7 @@ const ALL_TIME = `(SELECT user_id, game, mission, MAX(best) AS best, level, MIN(
 export function getAllTime(): Monthly {
 	const db = getDb();
 	const leader = db.prepare(
-		`SELECT s.best AS score, s.level AS level, u.email_enc AS email_enc, p.name AS name
+		`SELECT s.user_id AS user_id, s.best AS score, s.level AS level, u.email_enc AS email_enc, p.name AS name
 		 FROM ${ALL_TIME} s JOIN users u ON u.id = s.user_id LEFT JOIN player_names p ON p.user_id = s.user_id
 		 WHERE s.game = ? AND s.mission = ? AND s.best > 0
 		 ORDER BY s.best DESC, s.updated_at ASC LIMIT 3`
@@ -138,9 +142,9 @@ export function getAllTime(): Monthly {
 	const games = {} as Monthly['games'];
 	for (const game of Object.keys(GAMES) as GameId[]) {
 		const boards: Record<number, BoardEntry | null> = {};
-		const top: Record<number, BoardEntry[]> = {};
+		const top: Record<number, BoardEntry[]> = {}, show = entry(nameless(game));
 		for (const b of GAMES[game].boards) {
-			top[b] = (leader.all(game, b) as Row[]).map(entry);
+			top[b] = (leader.all(game, b) as Row[]).map(show);
 			boards[b] = top[b][0] ?? null;
 		}
 		games[game] = { month: null, boards, top };
@@ -154,7 +158,7 @@ export function getMonthly(): Monthly {
 	const month = monthOf(Date.now());
 	const latest = db.prepare('SELECT MAX(month) AS m FROM game_monthly WHERE game = ? AND month <= ? AND best > 0');
 	const leader = db.prepare(
-		`SELECT s.best AS score, s.level AS level, u.email_enc AS email_enc, p.name AS name
+		`SELECT s.user_id AS user_id, s.best AS score, s.level AS level, u.email_enc AS email_enc, p.name AS name
 		 FROM game_monthly s JOIN users u ON u.id = s.user_id LEFT JOIN player_names p ON p.user_id = s.user_id
 		 WHERE s.game = ? AND s.month = ? AND s.mission = ? AND s.best > 0
 		 ORDER BY s.best DESC, s.updated_at ASC LIMIT 3`
@@ -163,9 +167,9 @@ export function getMonthly(): Monthly {
 	for (const game of Object.keys(GAMES) as GameId[]) {
 		const m = (latest.get(game, month) as { m: string | null }).m;
 		const boards: Record<number, BoardEntry | null> = {};
-		const top: Record<number, BoardEntry[]> = {};
+		const top: Record<number, BoardEntry[]> = {}, show = entry(nameless(game));
 		for (const b of GAMES[game].boards) {
-			top[b] = m ? (leader.all(game, m, b) as Row[]).map(entry) : [];
+			top[b] = m ? (leader.all(game, m, b) as Row[]).map(show) : [];
 			boards[b] = top[b][0] ?? null;
 		}
 		games[game] = { month: m, boards, top };
@@ -179,15 +183,15 @@ export function getBoard(game: GameId, userId: string | null, period: Period = '
 	// The monthly table has one row per player per month; all-time is each player's best ever.
 	const [table, extra, args] = period === 'month' ? ['game_monthly', ' AND s.month = ?', [monthOf(Date.now())]] : [ALL_TIME, '', []];
 	const top = db.prepare(
-		`SELECT s.best AS score, s.level AS level, u.email_enc AS email_enc, p.name AS name
+		`SELECT s.user_id AS user_id, s.best AS score, s.level AS level, u.email_enc AS email_enc, p.name AS name
 		 FROM ${table} s JOIN users u ON u.id = s.user_id LEFT JOIN player_names p ON p.user_id = s.user_id
 		 WHERE s.game = ? AND s.mission = ? AND s.best > 0${extra}
 		 ORDER BY s.best DESC, s.updated_at ASC
 		 LIMIT ?`
 	);
-	const missions: Record<number, BoardEntry[]> = {};
+	const missions: Record<number, BoardEntry[]> = {}, show = entry(nameless(game));
 	for (const m of GAMES[game].boards) {
-		missions[m] = (top.all(game, m, ...args, limit) as Row[]).map(entry);
+		missions[m] = (top.all(game, m, ...args, limit) as Row[]).map(show);
 	}
 	const board: Board = { period, missions };
 	if (userId) {

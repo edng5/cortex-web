@@ -24,7 +24,7 @@
 
 	let { active, onquit, loggedIn }: GameUiProps = $props();
 
-	type Screen = 'home' | 'play' | 'done' | 'pack' | 'boards' | 'feed' | 'me' | 'bench';
+	type Screen = 'home' | 'play' | 'done' | 'pack' | 'boards' | 'feed' | 'me' | 'bench' | 'practice';
 	let screen = $state<Screen>('home');
 	let t = $state<Today | null>(null);
 	let problem = $state('');
@@ -32,7 +32,10 @@
 	let settings = $state<Settings>({ light: false, calm: false, seen: [] });
 	/** Server time minus this device's, so countdowns are right whatever its clock says. */
 	let skew = $state(0);
-	let benchRound = $state<{ id: RoundId; seed: string } | null>(null);
+	let benchRound = $state<{ id: RoundId; seed: string; /** From the practice page: always the same puzzle. */ fixed?: boolean } | null>(null);
+	/** Goes up when a practice puzzle is played again. */
+	let goes = $state(0);
+	const pageOf = () => (benchRound?.fixed ? 'practice' : 'bench');
 
 	// On a computer it's laid out as on a phone, then scaled to the window, so both show the same.
 	// (A phone is its own size already.)
@@ -132,7 +135,7 @@
 
 <div class="space" bind:clientHeight={tall}></div>
 <div class="bs" class:light={settings.light} class:calm={settings.calm} style:zoom={scale}>
-	{#if screen !== 'play' && screen !== 'bench'}
+	{#if screen !== 'play' && screen !== 'bench' && screen !== 'practice'}
 		<nav class="top">
 			{#if screen === 'home'}
 				<Logo size={30} />
@@ -157,10 +160,10 @@
 	{:else if !t}
 		<div class="middle"><div class="pulse"><Logo word={false} size={64} /></div></div>
 	{:else if screen === 'home'}
-		<Home {t} {skew} {next} {sfx} onplay={play} onpack={toPack} onboards={() => go('boards')} onreset={refresh} onbench={dev ? () => go('bench') : undefined} />
+		<Home {t} {skew} {next} {sfx} onplay={play} onpractice={() => go('practice')} onpack={toPack} onboards={() => go('boards')} onreset={refresh} onbench={dev ? () => go('bench') : undefined} />
 	{:else if screen === 'play'}
-		{#key `${benchRound?.id}${benchRound?.seed}${playing}${t.day}`}
-			<Play {t} i={benchRound ? 0 : playing} bench={benchRound} {active} {settings} {sfx} ondone={roundDone} onnext={benchRound ? () => (screen = 'bench') : afterRound} onleave={benchRound ? () => (screen = 'bench') : leavePlay} onmusic={(on) => (between = on)} onseen={(id) => keep({ seen: [...new Set([...settings.seen, id])] })} />
+		{#key `${benchRound?.id}${benchRound?.seed}${goes}|${playing}${t.day}`}
+			<Play {t} i={benchRound ? 0 : playing} bench={benchRound} {active} {settings} {sfx} ondone={roundDone} onnext={benchRound ? () => (screen = pageOf()) : afterRound} onagain={() => goes++} onleave={benchRound ? () => (screen = pageOf()) : leavePlay} onmusic={(on) => (between = on)} onseen={(id) => keep({ seen: [...new Set([...settings.seen, id])] })} />
 		{/key}
 	{:else if screen === 'done'}
 		<Done {t} {finish} {skew} {sfx} onpack={toPack} onboards={() => go('boards')} onhome={() => ((finish = null), go('home'))} />
@@ -172,6 +175,8 @@
 		<Feed {t} {sfx} onperson={show} onseen={() => (t!.me.news = 0)} onboards={() => go('boards')} />
 	{:else if screen === 'me'}
 		<Me {t} {settings} {sfx} onsettings={keep} onskin={refresh} onbench={t.me.vip ? () => go('bench') : undefined} {onquit} />
+	{:else if screen === 'practice'}
+		<Bench fixed {dev} finished={t.finished} onpick={(id, seed) => ((benchRound = { id, seed, fixed: true }), (screen = 'play'))} onhome={() => ((benchRound = null), go('home'))} />
 	{:else if screen === 'bench'}
 		<Bench {dev} finished={t.finished} onpick={(id, seed) => ((benchRound = { id, seed }), (screen = 'play'))} onhome={() => ((benchRound = null), go(dev ? 'home' : 'me'))} />
 	{/if}

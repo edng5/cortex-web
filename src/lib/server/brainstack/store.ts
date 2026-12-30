@@ -186,6 +186,9 @@ export function db(): Database.Database {
 			if (badges.length) d.prepare("INSERT INTO bs_events (player, kind, day, data, at) VALUES (?, 'day', ?, ?, ?)").run(r.player, r.day, JSON.stringify({ badges }), r.finished_at);
 		}
 	}
+	if (!who.includes('anon')) d.exec('ALTER TABLE bs_players ADD COLUMN anon INTEGER NOT NULL DEFAULT 0'); // 1: other players see "Anonymous"
+	const held = (d.prepare('PRAGMA table_info(bs_cards)').all() as { name: string }[]).map((c) => c.name);
+	if (!held.includes('waiting')) d.exec('ALTER TABLE bs_cards ADD COLUMN waiting INTEGER NOT NULL DEFAULT 0'); // 1: from a pack, with no room in the hand: they choose what to let go
 	d.exec('CREATE UNIQUE INDEX IF NOT EXISTS bs_players_pid ON bs_players(pid)');
 	ready = true;
 	return d;

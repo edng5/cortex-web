@@ -1,18 +1,21 @@
-<!-- The weekly pack: drag across the top to tear it, then turn the cards over one at a time. -->
+<!-- The weekly pack: drag across the top to tear it, then turn the cards over one at a time. With more than
+     a hand holds, they choose which to let go, old or new; until they have, the extra ones wait. -->
 <script lang="ts">
 	import CardFace from './CardFace.svelte';
 	import Logo from './Logo.svelte';
 	import NextPack from './NextPack.svelte';
 	import { ApiError, buzz, post } from './api';
-	import { CARDS, HAND_MAX, type CardId, type Today, packSize } from './types';
+	import { CARDS, CARD_XP, type Card, HAND_MAX, type Today, packSize } from './types';
 
 	let { t, which, skew, sfx, onopened, onhome, onweekly }: { t: Today; which: 'weekly' | 'welcome'; /** On to the weekly pack, when that's waiting too. */ onweekly: () => void; skew: number; sfx: (n: string) => void; onopened: () => Promise<void>; onhome: () => void } = $props();
 
 	let tear = $state(0);
-	let cards = $state<{ kind: CardId; kept: boolean }[]>([]);
+	let cards = $state<(Card & { kept: boolean })[]>([]);
 	let turned = $state<boolean[]>([]);
-	let xp = $state(0);
-	let phase = $state<'sealed' | 'opening' | 'cards'>('sealed');
+	/** How many are too many. */
+	let over = $state(0);
+	// svelte-ignore state_referenced_locally
+	let phase = $state<'sealed' | 'opening' | 'cards' | 'choose' | 'done'>(t.me.waiting.length ? 'choose' : 'sealed');
 	let problem = $state('');
 	// svelte-ignore state_referenced_locally
 	const had = which === 'welcome' ? t.me.welcome : t.me.packReady;
@@ -47,12 +50,12 @@
 		sfx('tear');
 		buzz([20, 30, 40]);
 		try {
-			const r = await post<{ cards: { kind: CardId; kept: boolean }[]; xp: number }>('pack', { which });
+			const r = await post<{ cards: (Card & { kept: boolean })[]; over: number }>('pack', { which });
 			cards = r.cards;
-			xp = r.xp;
+			over = r.over;
 			turned = r.cards.map(() => false);
 			setTimeout(() => (phase = 'cards'), 520);
-			void onopened();
+			opened = onopened();
 		} catch (err) {
 			problem = err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
 			phase = 'sealed';
@@ -67,12 +70,54 @@
 		buzz({ common: 10, uncommon: 18, rare: [20, 40, 30], epic: [30, 40, 30, 40, 80], legend: [40, 40, 40, 40, 40, 40, 160] }[r] as number | number[]);
 	}
 	const all = $derived(turned.length > 0 && turned.every(Boolean));
+
+	// ── Too many to hold ──
+	/** The hand, once it's been fetched again with what's just been opened. */
+	let opened: Promise<void> = Promise.resolve();
+	/** All of them, new ones last (a Fresh Start takes no room, so it isn't in question). */
+	const held = $derived([...t.me.hand.filter((c) => CARDS[c.kind].when !== 'menu' && !isNew(c.id)), ...[...t.me.hand, ...t.me.waiting].filter((c) => CARDS[c.kind].when !== 'menu' && isNew(c.id))]);
+	const isNew = (id: number) => cards.some((c) => c.id === id) || t.me.waiting.some((c) => c.id === id);
+	const extra = $derived(held.length - HAND_MAX);
+	let going = $state<number[]>([]);
+	let busy = $state(false);
+	let earned = $state(0);
+	async function choose() {
+		sfx('tap');
+		busy = true;
+		await opened;
+		busy = false;
+		phase = extra > 0 ? 'choose' : 'done';
+	}
+	/** Tap one to let it go, or again to keep it. One more than needed takes the place of the first. */
+	function mark(id: number) {
+		problem = '';
+		going = going.includes(id) ? going.filter((x) => x !== id) : [...going, id].slice(-extra);
+		sfx('flip1');
+		buzz(8);
+	}
+	async function letGo() {
+		if (going.length !== extra || busy) return;
+		busy = true;
+		problem = '';
+		try {
+			earned = (await post<{ xp: number }>('letgo', { cards: going })).xp;
+			sfx('good');
+			await onopened();
+			// (They'd come back to choose, with a pack still to open.)
+			phase = cards.length || !had ? 'done' : 'sealed';
+		} catch (err) {
+			problem = err instanceof ApiError ? err.message : 'Something went wrong. Try again.';
+			await onopened();
+		}
+		going = [];
+		busy = false;
+	}
 </script>
 
 <div class="scroll">
 	<div class="column middle">
 		{#if phase === 'cards'}
-			<h2>{all ? 'Added to your hand' : cards.length === 1 ? 'Tap to turn it over' : 'Tap to turn them over'}</h2>
+			<h2>{all ? (over ? 'More than you can hold' : 'Added to your hand') : cards.length === 1 ? 'Tap to turn it over' : 'Tap to turn them over'}</h2>
 			<div class="spread" style="--w: {cards.length > 3 ? 102 : 136}px">
 				{#each cards as c, i (i)}
 					<button class="flip {CARDS[c.kind].rarity}" class:up={turned[i]} style="--d: {i * 0.09}s" onclick={() => turn(i)} aria-label={turned[i] ? CARDS[c.kind].name : `Card ${i + 1}, face down`}>
@@ -80,8 +125,10 @@
 					</button>
 				{/each}
 			</div>
-			{#if all}
-				{#if xp}<p class="soft">Your hand is full at {HAND_MAX}, so the extra {xp / 40 > 1 ? 'cards' : 'card'} became {xp} XP.</p>{/if}
+			{#if all && over}
+				<p class="soft">A hand holds {HAND_MAX} cards, so {over === 1 ? 'one has' : `${over} have`} to go. You choose which, new or old.</p>
+				<button class="btn" onclick={choose} disabled={busy}>Choose which to keep</button>
+			{:else if all}
 				<p class="soft small">{cards.every((c) => c.kind === 'fresh') ? 'Use it from your cards on the home screen, whenever you like.' : 'Use one card a day, before or during a round.'}</p>
 				{#if which === 'welcome' && t.me.packReady}
 					<button class="btn" onclick={onweekly}>Open your weekly pack too</button>
@@ -90,6 +137,32 @@
 					<div class="next"><NextPack at={t.me.nextPackAt} {skew} /></div>
 					<button class="btn" onclick={onhome}>Done</button>
 				{/if}
+			{/if}
+		{:else if phase === 'choose'}
+			<h2>{extra === 1 ? 'Let one card go' : `Let ${extra} cards go`}</h2>
+			<p class="soft">A hand holds {HAND_MAX}. Tap {extra === 1 ? 'the one' : `the ${extra}`} you want least, new or old. Each turns into {CARD_XP} XP.</p>
+			<div class="held">
+				{#each held as c (c.id)}
+					<button class:going={going.includes(c.id)} aria-pressed={going.includes(c.id)} aria-label="{CARDS[c.kind].name}{isNew(c.id) ? ', new' : ''}{going.includes(c.id) ? ', letting go' : ''}" onclick={() => mark(c.id)}>
+						<CardFace kind={c.kind} size={96} />
+						{#if going.includes(c.id)}<i>Letting go</i>{:else if isNew(c.id)}<i class="new">New</i>{/if}
+					</button>
+				{/each}
+			</div>
+			{#if problem}<p class="small" role="alert">{problem}</p>{/if}
+			<button class="btn wide" class:idle={going.length !== extra} aria-disabled={going.length !== extra} disabled={busy} onclick={letGo}>{going.length === extra ? `Let ${extra === 1 ? 'it' : 'them'} go for ${CARD_XP * extra} XP` : extra - going.length === extra ? `Pick ${extra}` : `Pick ${extra - going.length} more`}</button>
+			<button class="btn plain wide" onclick={onhome} disabled={busy}>Decide later</button>
+			<p class="soft small">Until you choose, the new {t.me.waiting.length === 1 ? 'card waits' : 'cards wait'} for you and can’t be played.</p>
+		{:else if phase === 'done'}
+			<h2>That’s your hand</h2>
+			{#if earned}<p class="soft">+{earned} XP for {earned > CARD_XP ? 'the ones' : 'the one'} you let go.</p>{/if}
+			<div class="held set">{#each t.me.hand as c (c.id)}<CardFace kind={c.kind} size={96} />{/each}</div>
+			{#if which === 'welcome' && t.me.packReady}
+				<button class="btn" onclick={onweekly}>Open your weekly pack too</button>
+				<button class="btn plain" onclick={onhome}>Later</button>
+			{:else}
+				<div class="next"><NextPack at={t.me.nextPackAt} {skew} /></div>
+				<button class="btn" onclick={onhome}>Done</button>
 			{/if}
 		{:else if had}
 			<h2>{which === 'welcome' ? 'Welcome! This one’s on us' : 'Your weekly pack'}</h2>
@@ -109,7 +182,7 @@
 
 		<section class="panel odds">
 			<h3>{t.me.hand.length ? `Your hand (${t.me.hand.filter((c) => CARDS[c.kind].when !== 'menu').length} of ${HAND_MAX})` : 'What’s in a pack'}</h3>
-			{#if t.me.hand.length && phase !== 'cards'}<div class="hand">{#each t.me.hand as c (c.id)}<CardFace kind={c.kind} size={92} />{/each}</div>{/if}
+			{#if t.me.hand.length && (phase === 'sealed' || phase === 'opening')}<div class="hand">{#each t.me.hand as c (c.id)}<CardFace kind={c.kind} size={92} />{/each}</div>{/if}
 			<ul>
 				{#each Object.entries(CARDS) as [k, c] (k)}<li><b>{c.name}</b><span class="soft">{c.text}</span><span class="num">{c.odds}%</span></li>{/each}
 			</ul>
@@ -142,6 +215,13 @@
 	.up.epic { filter: drop-shadow(0 0 24px #ffd465); animation: win 0.7s ease-out; }
 	@keyframes deal { from { transform: translateY(120px) rotate(-12deg) scale(0.7); opacity: 0; } }
 	@keyframes win { 40% { transform: scale(1.16) rotate(2deg); } }
+	.held { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 10px; padding: 12px 0 6px; }
+	.held button { position: relative; padding: 0; border: 0; border-radius: 14px; background: none; transition: transform 0.15s ease; }
+	.held .going { transform: translateY(5px) scale(0.93); }
+	.held .going > :global(.card) { filter: grayscale(1) brightness(0.5); }
+	.held i { position: absolute; left: 50%; bottom: -7px; padding: 2px 9px; border-radius: 999px; background: var(--bad); color: var(--dark); font-size: 12px; font-style: normal; font-weight: 750; white-space: nowrap; transform: translateX(-50%); }
+	/* (In the card's empty corner, clear of its words.) */
+	.held .new { left: auto; right: 8px; bottom: auto; top: 13px; padding: 1px 7px; background: var(--dark); color: #fff; transform: none; }
 	.odds { width: 100%; text-align: left; margin-top: 10px; }
 	.hand { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 	ul { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 14px; }
